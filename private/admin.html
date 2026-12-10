@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Administration – Les Augustiniades</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=__V__">
+<style>
+body{background:#f3efe5}
+.abar{background:var(--navy);color:#fff;position:sticky;top:0;z-index:40;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.abar-in{max-width:1100px;margin:0 auto;padding:10px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.abar .brand{flex:1;min-width:200px}
+.abar a.l,.abar button.l{color:#dfe5f3;text-decoration:none;font-size:.9rem;font-weight:600;background:rgba(255,255,255,.08);border:0;padding:8px 12px;border-radius:10px;cursor:pointer}
+.abar a.l:hover,.abar button.l:hover{background:rgba(255,255,255,.18)}
+.atabs{max-width:1100px;margin:0 auto;padding:0 18px;display:flex;gap:4px;overflow-x:auto}
+.atabs button{background:none;border:0;color:#b9c3dc;padding:12px 14px;font-weight:650;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.atabs button.on{color:#fff;border-color:var(--gold)}
+main{max-width:1100px;padding:22px 18px 80px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.tile b{display:block;font:700 2rem var(--serif);color:var(--navy)}
+.tile span{color:var(--muted);font-size:.85rem}
+.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:18px}
+.panel>h2{font-size:1.3rem;margin-bottom:4px}
+.panel>p.sub{color:var(--muted);margin:0 0 14px;font-size:.92rem}
+.cols{display:grid;gap:18px}@media(min-width:900px){.cols{grid-template-columns:1fr 1fr}}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.tg:first-of-type{border-top:0}
+.tg div b{display:block}.tg div small{color:var(--muted)}
+.sw{position:relative;width:58px;height:32px;flex:none;border:0;border-radius:99px;background:#d7d2c4;cursor:pointer;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.sw[aria-checked=true]{background:var(--green)}.sw[aria-checked=true]::after{transform:translateX(26px)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#f3efe5;padding:5px;border-radius:14px}
+.seg button{border:0;background:none;padding:12px 6px;border-radius:10px;font-weight:650;color:var(--muted);cursor:pointer;line-height:1.2}
+.seg button small{display:block;font-weight:400;font-size:.75rem}
+.seg button.on{background:#fff;color:var(--navy);box-shadow:var(--shadow)}
+.seg button.on.podium{background:var(--gold);color:#fff}
+.b{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--navy);padding:9px 13px;border-radius:10px;font-weight:650;font-size:.9rem;cursor:pointer;text-decoration:none}
+.b:hover{border-color:var(--navy)}.b.pri{background:var(--navy);color:#fff;border-color:var(--navy)}.b.red{color:var(--red);border-color:#efc9d1}.b.red:hover{background:var(--red);color:#fff}
+.b.ico{padding:8px 10px}.b:disabled{opacity:.35;cursor:default}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.ch{display:grid;grid-template-columns:auto 64px 1fr auto;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.ch:first-child{border-top:0}
+.ch img,.ch .ph{width:64px;height:48px;border-radius:10px;object-fit:cover;aspect-ratio:auto}
+.ch .ord{display:flex;flex-direction:column;gap:4px}
+.ch .ord .b{padding:2px 8px;font-size:.8rem}
+.ch h3{font:650 1.02rem var(--sans)}
+.ch .meta{font-size:.82rem;color:var(--muted)}
+.mini{height:7px;background:#efe8d8;border-radius:9px;overflow:hidden;margin-top:6px;max-width:320px}.mini i{display:block;height:100%;background:var(--gold)}
+@media(max-width:640px){.ch{grid-template-columns:auto 56px 1fr}.ch .actions{grid-column:1/-1}}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th,td{text-align:left;padding:8px 6px;border-top:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;border-top:0}
+tr.x td{color:#aaa;text-decoration:line-through}
+code{font:.82rem ui-monospace,monospace;background:#f3efe5;padding:2px 6px;border-radius:6px}
+.tblw{overflow-x:auto}
+.f{display:grid;gap:14px}
+.f label{display:grid;gap:6px;font-weight:650;font-size:.92rem}
+.f label small{font-weight:400;color:var(--muted)}
+input[type=text],input[type=password],input[type=number],input[type=url],textarea{font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:12px;width:100%;background:#fff}
+input:focus,textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px var(--gold-soft)}
+input[type=file]{font-size:.9rem}
+.cur{display:flex;align-items:center;gap:10px;font-weight:400;font-size:.85rem;color:var(--muted)}
+.cur img{width:70px;height:46px;object-fit:cover;border-radius:8px}
+dialog{border:0;border-radius:20px;padding:0;width:min(620px,94vw);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(10,16,34,.55)}
+dialog .hd{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:#fff;z-index:1}
+dialog .bd{padding:18px 20px}
+.prog{height:10px;background:#efe8d8;border-radius:9px;overflow:hidden;display:none}.prog i{display:block;height:100%;width:0;background:var(--green);transition:width .2s}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 18px;border-radius:12px;z-index:100;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25);animation:up .25s}
+.toast.err{background:var(--red)}
+.login{max-width:400px;margin:10vh auto;padding:0 18px}
+.login .panel{padding:26px}
+.live-link{display:flex;gap:8px}.live-link input{font:.82rem ui-monospace,monospace}
+.qr{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.qr img{width:150px;height:150px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}
+.chart{display:flex;align-items:flex-end;gap:3px;height:90px;margin-top:10px}
+.chart i{flex:1;max-width:28px;background:var(--gold);border-radius:3px 3px 0 0;min-height:2px;position:relative}
+.chart i:hover{background:var(--navy)}
+.warn{background:#fff6e0;border:1px solid #f0d89c;border-radius:12px;padding:10px 14px;font-size:.88rem;margin-bottom:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <div class="panel">
+    <h2 style="font-size:1.6rem;margin-bottom:6px">Administration</h2>
+    <p style="color:var(--muted);margin:0 0 18px">Les Augustiniades – accès réservé aux organisateurs.</p>
+    <form class="f" id="lf"><label>Mot de passe<input type="password" name="password" autocomplete="current-password" required autofocus></label>
+      <div id="lmsg"></div><button class="btn pri">Se connecter</button></form>
+  </div>
+</div>
+
+<div id="ui" hidden>
+<header class="abar">
+  <div class="abar-in">
+    <a class="brand" href="/admin"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="none" stroke="#e8c26a" stroke-width="2.5"/><path d="M20 33.5a4 4 0 1 1-2-3.46V14l14-3v16.5a4 4 0 1 1-2-3.46V16.4l-10 2.15z" fill="#e8c26a"/></svg><span>Administration<small>Les Augustiniades</small></span></a>
+    <a class="l" href="/" target="_blank">Voir le site ↗</a>
+    <a class="l" href="/live" target="_blank">Écran live ↗</a>
+    <button class="l" id="logout">Déconnexion</button>
+  </div>
+  <nav class="atabs">
+    <button data-tab="dash" class="on">Tableau de bord</button>
+    <button data-tab="choirs">Chorales</button>
+    <button data-tab="sec">Votes &amp; sécurité</button>
+    <button data-tab="cfg">Réglages &amp; données</button>
+  </nav>
+</header>
+<main>
+
+<!-- ============ Tableau de bord ============ -->
+<section data-pane="dash">
+  <div class="tiles">
+    <div class="tile"><b id="k-total">–</b><span>votes valides</span></div>
+    <div class="tile"><b id="k-hour">–</b><span>dans la dernière heure</span></div>
+    <div class="tile"><b id="k-voters">–</b><span>connexions distinctes</span></div>
+    <div class="tile"><b id="k-cancel">–</b><span>votes annulés</span></div>
+    <div class="tile"><b id="k-block">–</b><span>tentatives bloquées</span></div>
+  </div>
+  <div class="cols">
+    <div class="panel">
+      <h2>Pilotage du concours</h2>
+      <p class="sub">Chaque changement s'applique immédiatement.</p>
+      <div class="tg"><div><b>Votes ouverts</b><small>Le public peut voter.</small></div><button class="sw" role="switch" data-set="votes_open"></button></div>
+      <div class="tg"><div><b>Résultats visibles au public</b><small>Sinon : « résultats dévoilés à la fin ».</small></div><button class="sw" role="switch" data-set="results_visible"></button></div>
+      <div class="tg"><div><b>Écran live actif</b><small>Sinon l'écran affiche une page d'attente.</small></div><button class="sw" role="switch" data-set="live_enabled"></button></div>
+    </div>
+    <div class="panel">
+      <h2>Écran de la finale</h2>
+      <p class="sub">Ce qui s'affiche sur le grand écran, en direct.</p>
+      <div class="seg" id="mode">
+        <button data-mode="ranking">📊 Classement<small>en direct</small></button>
+        <button data-mode="suspense">🤫 Suspense<small>classement caché</small></button>
+        <button data-mode="podium" class="podium">🏆 Podium<small>révélation</small></button>
+      </div>
+      <p class="hint">« Podium » lance l'animation : 3<sup>e</sup>, puis 2<sup>e</sup>, puis le vainqueur.</p>
+      <div class="actions" style="margin-top:12px"><a class="b pri" href="/live" target="_blank">Ouvrir l'écran live ↗</a><button class="b" id="copy-live">Copier le lien secret du projecteur</button></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Classement actuel</h2>
+    <p class="sub" id="dash-sub"></p>
+    <div id="dash-rank"></div>
+  </div>
+  <div class="panel">
+    <h2>Votes des dernières 24 h</h2>
+    <p class="sub">Par tranche de 15 minutes. Un pic soudain peut signaler une tentative de triche (voir « Votes &amp; sécurité »).</p>
+    <div class="chart" id="chart"></div>
+  </div>
+</section>
+
+<!-- ============ Chorales ============ -->
+<section data-pane="choirs" hidden>
+  <div class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+      <div><h2>Chorales</h2><p class="sub" style="margin:0">Utilisez ↑ ↓ pour changer l'ordre d'affichage sur le site.</p></div>
+      <button class="b pri" id="add">＋ Ajouter une chorale</button>
+    </div>
+    <div id="list"></div>
+  </div>
+  <div class="warn">💡 <b>Vidéos :</b> compressez chaque vidéo avant l'envoi (MP4 H.264, 720p, ~2 Mbit/s → 40 à 70 Mo pour 4 min) avec HandBrake. Gardez aussi une copie sur YouTube en « non répertoriée » et collez son lien : en cas de saturation du serveur, basculez sur YouTube dans « Réglages ».</div>
+</section>
+
+<!-- ============ Sécurité ============ -->
+<section data-pane="sec" hidden>
+  <div class="panel">
+    <h2>Votes suspects</h2>
+    <p class="sub">Les adresses IP et empreintes sont hachées : impossible de savoir qui a voté, mais on peut repérer qu'un même appareil ou une même connexion a voté plusieurs fois. Attention : le wifi de l'église ou d'une famille regroupe légitimement plusieurs votants.</p>
+    <h3 style="font:650 1rem var(--sans);margin:14px 0 6px">Rafales (≥ 3 votes la même minute depuis la même connexion)</h3>
+    <div class="tblw"><table id="t-burst"></table></div>
+    <h3 style="font:650 1rem var(--sans);margin:18px 0 6px">Même appareil (empreinte), plusieurs votes</h3>
+    <div class="tblw"><table id="t-fp"></table></div>
+    <h3 style="font:650 1rem var(--sans);margin:18px 0 6px">Même connexion internet (≥ 3 votes)</h3>
+    <div class="tblw"><table id="t-ip"></table></div>
+  </div>
+  <div class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div><h2>Journal des votes</h2><p class="sub" style="margin:0">Les 300 derniers votes (heure de Douala).</p></div>
+      <a class="b" href="/api/admin/votes.csv">⬇ Journal complet (CSV)</a>
+    </div>
+    <div class="tblw"><table id="t-log"></table></div>
+  </div>
+</section>
+
+<!-- ============ Réglages ============ -->
+<section data-pane="cfg" hidden>
+  <div class="cols">
+    <div class="panel">
+      <h2>Textes du site</h2>
+      <form class="f" id="cfg-text">
+        <label>Titre de l'événement<input type="text" name="title" maxlength="80"></label>
+        <label>Sous-titre<textarea name="subtitle" rows="2" maxlength="200"></textarea></label>
+        <button class="b pri" style="justify-self:start">Enregistrer</button>
+      </form>
+    </div>
+    <div class="panel">
+      <h2>Protection anti-fraude</h2>
+      <form class="f" id="cfg-sec">
+        <label>Votes maximum par connexion internet <small>5 à 10 conseillé. Augmentez si des familles ou le wifi de l'église sont bloqués.</small><input type="number" name="ip_limit" min="1" max="1000"></label>
+        <div class="tg" style="padding-top:0"><div><b>Bloquer même appareil + même connexion</b><small>Plus strict : peut gêner des téléphones identiques sur le même wifi.</small></div><button type="button" class="sw" role="switch" data-set="fp_block"></button></div>
+        <p class="hint" id="ts-state" style="margin:0"></p>
+        <button class="b pri" style="justify-self:start">Enregistrer</button>
+      </form>
+    </div>
+    <div class="panel">
+      <h2>Source des vidéos</h2>
+      <p class="sub">Plan de secours si le serveur sature : basculer toutes les vidéos sur YouTube (lien à renseigner pour chaque chorale).</p>
+      <div class="seg" id="vsrc" style="grid-template-columns:1fr 1fr">
+        <button data-v="server">🖥 Notre serveur</button>
+        <button data-v="youtube">▶ YouTube</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>QR code du site</h2>
+      <p class="sub">À imprimer sur les affiches et à projeter à l'église.</p>
+      <div class="qr"><img src="/qr.svg" alt="QR code du site"><div><code id="pub-url"></code><div class="actions" style="margin-top:10px"><a class="b" href="/qr.svg" download="qr-augustiniades.svg">⬇ Télécharger le QR code</a></div></div></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Données</h2>
+    <p class="sub">Faites une sauvegarde juste avant l'ouverture des votes, puis régulièrement.</p>
+    <div class="actions">
+      <a class="b" href="/api/admin/export.csv">⬇ Résultats (CSV)</a>
+      <a class="b" href="/api/admin/votes.csv">⬇ Journal des votes (CSV)</a>
+      <a class="b" href="/api/admin/backup">💾 Sauvegarde complète de la base</a>
+    </div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+    <h3 style="font:650 1rem var(--sans);margin-bottom:8px;color:var(--red)">Zone sensible</h3>
+    <div class="actions">
+      <button class="b red" id="reset">Remettre tous les votes à zéro</button>
+      <button class="b red" id="purge">Effacer les données techniques (après l'événement)</button>
+    </div>
+  </div>
+</section>
+</main>
+</div>
+
+<dialog id="dlg">
+  <form class="f" id="cf" method="dialog">
+    <div class="hd"><h2 id="dlg-t" style="font-size:1.3rem">Ajouter une chorale</h2><button type="button" class="b ico" id="dlg-x" aria-label="Fermer">✕</button></div>
+    <div class="bd f">
+      <label>Nom de la chorale *<input type="text" name="name" required maxlength="120"></label>
+      <label>Présentation<textarea name="description" rows="5" maxlength="4000" placeholder="Histoire de la chorale, chef de chœur, chant interprété…"></textarea></label>
+      <label>Photo <small>JPG ou PNG. Redimensionnée et optimisée automatiquement.</small><span class="cur" id="cur-photo"></span><input type="file" name="photo" accept="image/*"></label>
+      <label>Vidéo de la prestation <small>MP4 720p conseillé, 600 Mo maximum.</small><span class="cur" id="cur-video"></span><input type="file" name="video" accept="video/mp4,video/*"></label>
+      <label>Lien YouTube de secours <small>Facultatif – vidéo « non répertoriée ».</small><input type="url" name="youtube_url" placeholder="https://youtu.be/…"></label>
+      <div class="prog" id="prog"><i></i></div>
+      <div id="cf-msg"></div>
+      <button class="btn pri" id="cf-ok">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const NOTE = '<div class="ph"><svg viewBox="0 0 48 48"><path d="M20 33.5a4 4 0 1 1-2-3.46V14l14-3v16.5a4 4 0 1 1-2-3.46V16.4l-10 2.15z" fill="currentColor"/></svg></div>';
+const fmtDate = (s) => s ? new Date(s.replace(' ', 'T') + 'Z').toLocaleString('fr-FR', { timeZone: 'Africa/Douala', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+async function api(u, o = {}) {
+  if (o.json) { o.method = o.method || 'POST'; o.headers = { 'Content-Type': 'application/json' }; o.body = JSON.stringify(o.json); }
+  const r = await fetch(u, o).catch(() => null);
+  if (!r) { toast('Connexion perdue. Réessayez.', true); throw new Error('net'); }
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401 && u !== '/api/admin/login') { showLogin(); throw new Error('auth'); }
+  if (!r.ok) { toast(d.error || 'Erreur', true); throw new Error(d.error); }
+  return d;
+}
+function toast(msg, err) { const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); }
+function showLogin() { $('#ui').hidden = true; $('#login').hidden = false; clearInterval(poll); }
+
+$('#lf').onsubmit = async (e) => {
+  e.preventDefault();
+  const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: e.target.password.value }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) return ($('#lmsg').innerHTML = `<div class="note err" style="margin:0">${esc(d.error)}</div>`);
+  e.target.reset(); start();
+};
+$('#logout').onclick = async () => { await fetch('/api/admin/logout', { method: 'POST' }); showLogin(); };
+
+// Onglets
+$$('[data-tab]').forEach((b) => (b.onclick = () => {
+  $$('[data-tab]').forEach((x) => x.classList.toggle('on', x === b));
+  $$('[data-pane]').forEach((p) => (p.hidden = p.dataset.pane !== b.dataset.tab));
+  if (b.dataset.tab === 'sec') loadVotes();
+  history.replaceState(null, '', '#' + b.dataset.tab);
+}));
+
+let S, poll;
+async function load() {
+  S = await api('/api/admin/state');
+  const s = S.settings;
+  $('#k-total').textContent = S.total; $('#k-hour').textContent = S.lastHour; $('#k-voters').textContent = S.voters; $('#k-cancel').textContent = S.cancelled;
+  $('#k-block').textContent = S.blocked.reduce((a, b) => a + b.n, 0);
+  $('#k-block').parentElement.title = S.blocked.map((b) => ({ token: 'déjà voté', fingerprint: 'même appareil', ip: 'limite connexion', captcha: 'anti-robot' }[b.reason] + ' : ' + b.n)).join('\n');
+  $$('.sw[data-set]').forEach((b) => b.setAttribute('aria-checked', !!s[b.dataset.set]));
+  $$('#mode button').forEach((b) => b.classList.toggle('on', b.dataset.mode === s.live_mode));
+  $$('#vsrc button').forEach((b) => b.classList.toggle('on', b.dataset.v === s.video_source));
+  const ft = $('#cfg-text'), fs = $('#cfg-sec');
+  if (document.activeElement?.form !== ft) { ft.title.value = s.title; ft.subtitle.value = s.subtitle; }
+  if (document.activeElement?.form !== fs) fs.ip_limit.value = s.ip_limit;
+  $('#ts-state').innerHTML = S.turnstile ? '✅ Anti-robot Cloudflare Turnstile actif.' : 'ℹ️ Anti-robot Cloudflare Turnstile non configuré (clés à ajouter dans la configuration du serveur).';
+  $('#pub-url').textContent = S.public_url;
+  // Classement
+  const ranked = [...S.choirs].sort((a, b) => b.votes - a.votes), max = Math.max(1, ...ranked.map((c) => c.votes));
+  $('#dash-sub').textContent = `${S.total} vote${S.total > 1 ? 's' : ''} · ${s.votes_open ? 'votes ouverts' : 'votes fermés'} · résultats ${s.results_visible ? 'publics' : 'masqués au public'}`;
+  $('#dash-rank').innerHTML = ranked.map((c, i) => `<div class="ch" style="grid-template-columns:30px 64px 1fr"><b style="font:700 1.2rem var(--serif);color:var(--gold)">${i + 1}</b>${c.thumb_path ? `<img src="${esc(c.thumb_path)}" alt="">` : NOTE}<div><h3>${esc(c.name)} <span style="float:right">${c.votes} · ${String(c.pct).replace('.', ',')} %</span></h3><div class="mini" style="max-width:none"><i style="width:${(c.votes / max) * 100}%"></i></div></div></div>`).join('') || '<p class="sub">Aucune chorale pour le moment.</p>';
+  // Graphique
+  const tl = S.timeline, tmax = Math.max(1, ...tl.map((x) => x.n));
+  $('#chart').innerHTML = tl.length ? tl.map((x) => `<i style="height:${(x.n / tmax) * 100}%" title="${esc(fmtDate(x.t + ':00').slice(0, -3))} : ${x.n} vote(s)"></i>`).join('') : '<p class="sub" style="align-self:center">Pas encore de votes.</p>';
+  // Liste des chorales
+  $('#list').innerHTML = S.choirs.map((c, i) => `<div class="ch">
+      <div class="ord"><button class="b" data-up="${i}" ${i ? '' : 'disabled'} aria-label="Monter">↑</button><button class="b" data-down="${i}" ${i < S.choirs.length - 1 ? '' : 'disabled'} aria-label="Descendre">↓</button></div>
+      ${c.thumb_path ? `<img src="${esc(c.thumb_path)}" alt="">` : NOTE}
+      <div><h3>${i + 1}. ${esc(c.name)}</h3><div class="meta">${c.votes} vote(s) · ${c.video_path ? '🎬 vidéo' : '<span style="color:var(--red)">⚠ pas de vidéo</span>'}${c.youtube_url ? ' · ▶ YouTube' : ''}${c.photo_path ? '' : ' · <span style="color:var(--red)">⚠ pas de photo</span>'}</div></div>
+      <div class="actions"><a class="b" href="/chorale/${c.id}" target="_blank">Voir</a><button class="b" data-edit="${c.id}">Modifier</button><button class="b red" data-del="${c.id}">Supprimer</button></div></div>`).join('') || '<p class="sub">Aucune chorale. Cliquez sur « Ajouter une chorale ».</p>';
+}
+
+// Interrupteurs et modes
+document.addEventListener('click', async (e) => {
+  const sw = e.target.closest('.sw[data-set]');
+  if (sw) {
+    const k = sw.dataset.set, v = sw.getAttribute('aria-checked') !== 'true';
+    if (k === 'votes_open' && !v && !confirm('Fermer les votes ? Plus personne ne pourra voter.')) return;
+    sw.setAttribute('aria-checked', v);
+    await api('/api/admin/settings', { json: { [k]: v } }); toast('Enregistré'); load();
+  }
+});
+$('#mode').onclick = async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.mode === 'podium' && !confirm('Révéler le podium sur l\'écran live maintenant ?')) return;
+  await api('/api/admin/settings', { json: { live_mode: b.dataset.mode } }); toast('Écran live mis à jour'); load();
+};
+$('#vsrc').onclick = async (e) => { const b = e.target.closest('button'); if (!b) return; await api('/api/admin/settings', { json: { video_source: b.dataset.v } }); toast('Source des vidéos : ' + b.textContent.trim()); load(); };
+$('#copy-live').onclick = async () => { try { await navigator.clipboard.writeText(S.live_url); toast('Lien copié : à ouvrir sur l\'ordinateur du projecteur'); } catch { prompt('Lien secret de l\'écran live :', S.live_url); } };
+$('#cfg-text').onsubmit = async (e) => { e.preventDefault(); await api('/api/admin/settings', { json: { title: e.target.title.value, subtitle: e.target.subtitle.value } }); toast('Textes enregistrés'); load(); };
+$('#cfg-sec').onsubmit = async (e) => { e.preventDefault(); await api('/api/admin/settings', { json: { ip_limit: e.target.ip_limit.value } }); toast('Enregistré'); load(); };
+$('#reset').onclick = async () => {
+  const v = prompt('Cela supprime DÉFINITIVEMENT tous les votes (à faire après les tests).\nFaites d\'abord une sauvegarde.\n\nTapez EFFACER pour confirmer :');
+  if (v !== 'EFFACER') return; await api('/api/admin/reset', { json: { confirm: 'EFFACER' } }); toast('Tous les votes ont été supprimés'); load();
+};
+$('#purge').onclick = async () => {
+  if (!confirm('Effacer les IP et empreintes hachées de tous les votes ?\nLes résultats sont conservés, mais la détection de fraude ne sera plus possible. À faire après l\'événement.')) return;
+  await api('/api/admin/purge', { json: {} }); toast('Données techniques effacées'); loadVotes();
+};
+
+// Ordre et actions sur les chorales
+$('#list').onclick = async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.up || b.dataset.down) {
+    const ids = S.choirs.map((c) => c.id), i = +(b.dataset.up ?? b.dataset.down), j = b.dataset.up ? i - 1 : i + 1;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    await api('/api/admin/choirs/order', { json: { ids } }); load();
+  } else if (b.dataset.del) {
+    const c = S.choirs.find((x) => x.id == b.dataset.del);
+    if (!confirm(`Supprimer « ${c.name} » ?\nSa photo, sa vidéo et ses ${c.votes} vote(s) seront supprimés définitivement.`)) return;
+    await api('/api/admin/choirs/' + c.id, { method: 'DELETE' }); toast('Chorale supprimée'); load();
+  } else if (b.dataset.edit) openForm(S.choirs.find((x) => x.id == b.dataset.edit));
+};
+
+// Formulaire chorale
+let editing = null;
+const dlg = $('#dlg'), cf = $('#cf');
+$('#add').onclick = () => openForm(null);
+$('#dlg-x').onclick = () => dlg.close();
+function openForm(c) {
+  editing = c; cf.reset(); $('#cf-msg').innerHTML = ''; $('#prog').style.display = 'none';
+  $('#dlg-t').textContent = c ? 'Modifier « ' + c.name + ' »' : 'Ajouter une chorale';
+  cf.name.value = c?.name || ''; cf.description.value = c?.description || ''; cf.youtube_url.value = c?.youtube_url || '';
+  $('#cur-photo').innerHTML = c?.photo_path ? `<img src="${esc(c.thumb_path || c.photo_path)}" alt=""> Photo actuelle – choisissez un fichier pour la remplacer <label style="display:inline-flex;gap:4px;font-weight:400"><input type="checkbox" name="remove_photo" value="1"> retirer</label>` : '';
+  $('#cur-video').innerHTML = c?.video_path ? `🎬 <a href="${esc(c.video_path)}" target="_blank">Vidéo actuelle</a> – choisissez un fichier pour la remplacer <label style="display:inline-flex;gap:4px;font-weight:400"><input type="checkbox" name="remove_video" value="1"> retirer</label>` : '';
+  $('#cf-ok').disabled = false; $('#cf-ok').textContent = c ? 'Enregistrer les modifications' : 'Ajouter la chorale';
+  dlg.showModal();
+}
+cf.onsubmit = (e) => {
+  e.preventDefault();
+  const fd = new FormData(cf), ok = $('#cf-ok'), prog = $('#prog');
+  for (const k of ['photo', 'video']) { const f = fd.get(k); if (f && !f.size) fd.delete(k); }
+  const v = fd.get('video');
+  if (v && v.size > 600 * 1024 * 1024) return ($('#cf-msg').innerHTML = '<div class="note err">Vidéo trop lourde (600 Mo max). Compressez-la en 720p avec HandBrake.</div>');
+  const x = new XMLHttpRequest();
+  x.open(editing ? 'PUT' : 'POST', '/api/admin/choirs' + (editing ? '/' + editing.id : ''));
+  ok.disabled = true; prog.style.display = 'block';
+  x.upload.onprogress = (ev) => { if (ev.lengthComputable) { const p = Math.round((ev.loaded / ev.total) * 100); prog.firstElementChild.style.width = p + '%'; ok.textContent = p < 100 ? `Envoi en cours… ${p} %` : 'Traitement…'; } };
+  x.onload = () => {
+    let d = {}; try { d = JSON.parse(x.responseText); } catch {}
+    if (x.status === 401) return showLogin();
+    if (x.status >= 200 && x.status < 300) { dlg.close(); toast(editing ? 'Chorale modifiée' : 'Chorale ajoutée'); load(); }
+    else { ok.disabled = false; ok.textContent = 'Réessayer'; $('#cf-msg').innerHTML = `<div class="note err">${esc(d.error || (x.status === 413 ? 'Fichier trop lourd pour le serveur.' : 'Erreur ' + x.status))}</div>`; }
+  };
+  x.onerror = () => { ok.disabled = false; ok.textContent = 'Réessayer'; $('#cf-msg').innerHTML = '<div class="note err">Connexion interrompue pendant l\'envoi. Réessayez.</div>'; };
+  x.send(fd);
+};
+
+// Votes & sécurité
+async function loadVotes() {
+  const d = await api('/api/admin/votes?limit=300');
+  const grp = (rows, kind, extra) => rows.length ? `<tr><th>${kind === 'ip' ? 'Connexion' : 'Appareil'}</th>${extra ? '<th>Minute</th>' : ''}<th>Votes</th><th>Chorales</th><th>Période</th><th></th></tr>` + rows.map((r) => `<tr><td><code>${esc(r.short)}</code></td>${extra ? `<td>${esc(fmtDate(r.minute + ':00').slice(0, -3))}</td>` : ''}<td><b>${r.n}</b></td><td>${esc(r.choirs)}</td><td>${r.first ? esc(fmtDate(r.first)) + ' → ' + esc(fmtDate(r.last)) : ''}</td><td><button class="b red" data-k="${esc(r.k)}" data-kind="${kind}" data-n="${r.n}">Annuler ces votes</button></td></tr>`).join('') : '<tr><td class="sub" style="color:var(--green)">✓ Rien de suspect.</td></tr>';
+  $('#t-burst').innerHTML = grp(d.bursts, 'ip', true);
+  $('#t-fp').innerHTML = grp(d.byFp, 'fp');
+  $('#t-ip').innerHTML = grp(d.byIp, 'ip');
+  $('#t-log').innerHTML = d.log.length ? '<tr><th>#</th><th>Date</th><th>Chorale</th><th>Connexion</th><th>Appareil</th><th></th></tr>' + d.log.map((v) => `<tr class="${v.cancelled ? 'x' : ''}"><td>${v.id}</td><td>${esc(fmtDate(v.created_at))}</td><td>${esc(v.choir)}</td><td><code>${esc(v.ip || '–')}</code></td><td><code>${esc(v.fp || '–')}</code></td><td style="text-decoration:none"><button class="b ${v.cancelled ? '' : 'red'}" data-vid="${v.id}" data-restore="${v.cancelled}">${v.cancelled ? 'Rétablir' : 'Annuler'}</button></td></tr>`).join('') : '<tr><td class="sub">Aucun vote pour le moment.</td></tr>';
+}
+$('[data-pane=sec]').onclick = async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.k) {
+    if (!confirm(`Annuler les ${b.dataset.n} votes de cette ${b.dataset.kind === 'ip' ? 'connexion' : 'empreinte d\'appareil'} ?\n(Ils peuvent être rétablis un par un depuis le journal.)`)) return;
+    const r = await api('/api/admin/votes/cancel', { json: { [b.dataset.kind]: b.dataset.k } }); toast(r.n + ' vote(s) annulé(s)');
+  } else if (b.dataset.vid) {
+    const restore = b.dataset.restore === '1';
+    await api('/api/admin/votes/cancel', { json: { ids: [+b.dataset.vid], restore } }); toast(restore ? 'Vote rétabli' : 'Vote annulé');
+  } else return;
+  loadVotes(); load();
+};
+
+async function start() {
+  try { await load(); } catch { return; }
+  $('#login').hidden = true; $('#ui').hidden = false;
+  const tab = location.hash.slice(1); if (tab) $(`[data-tab="${tab}"]`)?.click();
+  clearInterval(poll); poll = setInterval(() => { if (!document.hidden && !dlg.open) load().catch(() => {}); }, 15000);
+}
+start();
+</script>
+</body>
+</html>

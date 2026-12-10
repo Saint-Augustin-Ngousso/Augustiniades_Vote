@@ -1,0 +1,18 @@
+[Unit]
+Description=Les Augustiniades - site de vote (port 3100)
+After=network.target
+
+[Service]
+Type=simple
+User=augustvote
+WorkingDirectory=/var/www/augustiniades-vote/app
+EnvironmentFile=/var/www/augustiniades-vote/.env
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/var/www/augustiniades-vote/data
+
+[Install]
+WantedBy=multi-user.target
