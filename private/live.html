@@ -70,12 +70,59 @@ body.mouse{cursor:auto}
 .pod.p1 .blk{height:21vh;background:linear-gradient(#f6d98f,#c99331)}
 .pod.p2 .blk{height:14vh;background:linear-gradient(#eef2fa,#a9b5cf)}
 .pod.p3 .blk{height:9vh;background:linear-gradient(#f0c19c,#b8774a)}
-.drum{position:absolute;top:0;left:0;right:0;text-align:center;font:700 clamp(26px,5.5vh,72px)/1.1 var(--serif);color:var(--gold-2);transition:opacity .6s}
-.others{position:absolute;top:7.5vh;left:0;right:0;text-align:center;color:var(--muted);font-size:clamp(14px,2.2vh,26px);opacity:0;transition:opacity 1s}
-.others.in{opacity:1}
+.drum{position:absolute;top:0;left:0;right:0;text-align:center;font:700 clamp(26px,5.5vh,72px)/1.1 var(--serif);color:var(--gold-2)}
+.drum small{display:block;font:500 clamp(14px,2.2vh,26px)/1.4 var(--sans);color:var(--muted);margin-top:.6vh}
+.drum.ann{animation:pl 1.2s ease-in-out infinite}
+.strip{position:absolute;top:8.5vh;left:0;right:0;display:flex;flex-wrap:wrap;justify-content:center;gap:1vh 1vw}
+.strip span{padding:.7vh 1.2vw;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);font-size:clamp(13px,2vh,24px);color:#dfe6f7;animation:pop .6s}
+.strip b{color:var(--gold);margin-right:.4vw}
+.focus{position:absolute;inset:16vh 0 0 0;display:flex;align-items:center;justify-content:center;gap:3vw}
+.focus img,.focus .av{width:30vh;height:30vh;border-radius:2vh;object-fit:cover;box-shadow:0 2vh 6vh rgba(0,0,0,.45);animation:pop .8s cubic-bezier(.2,1.3,.4,1)}
+.focus .pl{font:800 clamp(40px,10vh,130px)/1 var(--serif);color:var(--gold)}
+.focus h2{font:700 clamp(32px,7vh,96px)/1.05 var(--serif);margin:1vh 0;animation:pop .8s}
+.sc{color:var(--muted);font-size:clamp(14px,2.4vh,30px)}
+.sc b{color:#fff;font-weight:700}
+.pod .sc{font-size:clamp(12px,1.9vh,24px);line-height:1.35}
+.pod.wait{opacity:1;transform:none}
+.pod.wait .n{color:transparent}.pod.wait img,.pod.wait .av{filter:blur(18px) brightness(.5);opacity:.5}
+.pod.wait .sc{visibility:hidden}
+.pod.wait .q{display:grid}
+.pod .q{display:none;position:absolute;inset:0;place-items:center;font:800 9vh var(--serif);color:rgba(255,255,255,.35)}
+.pod .ph-wrap{position:relative}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+/* Cérémonie */
+.kick{font:600 clamp(14px,2.4vh,30px)/1 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.prize{font:800 clamp(40px,9vh,124px)/1.04 var(--serif);color:var(--gold-2);max-width:88vw;text-shadow:0 .6vh 4vh rgba(226,176,74,.25)}
+.mystery{width:24vh;height:24vh;border-radius:50%;display:grid;place-items:center;font:800 12vh var(--serif);color:rgba(255,255,255,.35);border:.5vh dashed rgba(226,176,74,.55);animation:pl 1.4s ease-in-out infinite}
+.pills{display:flex;flex-wrap:wrap;justify-content:center;gap:1.4vh 1.2vw;max-width:86vw}
+.pills span{padding:1.1vh 1.8vw;border-radius:99px;border:1px solid rgba(226,176,74,.45);font:600 clamp(16px,2.7vh,34px) var(--sans);animation:pop .7s both}
+.win1{display:flex;align-items:center;justify-content:center;gap:4vw;position:absolute;inset:11vh 0 0 0}
+.win1 img,.win1 .av{width:38vh;height:38vh;border-radius:2.4vh;object-fit:cover;border:.7vh solid var(--gold);box-shadow:0 2vh 7vh rgba(0,0,0,.5);animation:pop .9s cubic-bezier(.2,1.3,.4,1)}
+.win1 h2{font:800 clamp(36px,8.5vh,112px)/1.04 var(--serif);max-width:46vw;animation:pop .9s}
+.win1 .who{font:600 clamp(18px,3.4vh,44px)/1.2 var(--sans);color:var(--gold-2);margin-bottom:1.4vh}
+.duel{position:absolute;inset:12vh 0 0 0;display:flex;align-items:center;justify-content:center;gap:6vw;transition:gap 1.2s .5s}
+.duel.done{gap:0}
+.fin{width:34vw;display:flex;flex-direction:column;align-items:center;text-align:center;transition:transform 1.4s cubic-bezier(.2,1.2,.4,1) .5s,opacity .6s,width 1.2s .5s}
+.fin img,.fin .av{width:32vh;height:32vh;border-radius:50%;object-fit:cover;border:.6vh solid #fff;box-shadow:0 1.6vh 5vh rgba(0,0,0,.45);transition:border-color 1s}
+.fin .n{font:700 clamp(24px,4.6vh,60px)/1.1 var(--serif);margin-top:2vh}
+.fin .c{color:var(--muted);font-size:clamp(14px,2.4vh,30px);margin-top:.6vh}
+.fin .crown{font:800 clamp(18px,3vh,40px)/1 var(--sans);color:var(--gold);letter-spacing:.08em;text-transform:uppercase;height:5vh;opacity:0;transition:opacity 1s .6s}
+.fin.win{transform:scale(1.25);width:60vw}.fin.win img,.fin.win .av{border-color:var(--gold)}.fin.win .n{color:var(--gold-2)}.fin.win .crown{opacity:1}
+.fin.lose{opacity:0;transform:scale(.6);width:0;overflow:hidden;white-space:nowrap}
+.vs{font:800 clamp(30px,7vh,90px) var(--serif);color:var(--gold);animation:pl 1.2s ease-in-out infinite}
+.vs{transition:opacity .5s,width 1s .5s;width:8vw;text-align:center;overflow:hidden}
+.duel.done .vs{opacity:0;width:0;animation:none}
+.pbar{position:fixed;left:50%;top:1vh;transform:translateX(-50%);z-index:10;display:flex;gap:8px;align-items:center;background:rgba(0,0,0,.65);padding:8px 10px;border-radius:14px;font:600 14px var(--sans)}
+.pbar b{color:#ffcf6b;margin-right:6px}
+.pbar button{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:9px;padding:8px 12px;font:inherit;cursor:pointer}
+.pbar button.on{background:var(--gold);color:#111}
+.social{display:flex;gap:1.2vw;align-items:center}
+.social figure{margin:0;text-align:center;font-size:clamp(11px,1.5vh,18px);color:var(--muted)}
+.social figure img{width:8vh;height:8vh}
 canvas#cf{position:fixed;inset:0;pointer-events:none;z-index:5}
 .fs{position:fixed;top:2vh;right:2vw;z-index:9;background:rgba(255,255,255,.1);color:#fff;border:0;padding:10px 16px;border-radius:10px;font:600 15px var(--sans);cursor:pointer;opacity:0;transition:opacity .3s}
 body.mouse .fs{opacity:1}
+[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -90,6 +137,9 @@ body.mouse .fs{opacity:1}
   <div class="foot">
     <img src="/qr.svg" alt="">
     <div><b>Votez avec votre téléphone</b><span id="url"></span><span class="open" id="open"></span></div>
+    <div class="social" id="social" hidden><b style="font-size:clamp(12px,1.8vh,22px);max-width:9vw;line-height:1.2">Abonnez-vous à nos pages&nbsp;!</b>
+      <figure id="s-fb"><img src="/qr.svg?for=facebook" alt=""><figcaption>Facebook</figcaption></figure>
+      <figure id="s-tt"><img src="/qr.svg?for=tiktok" alt=""><figcaption>TikTok</figcaption></figure></div>
     <div class="st" id="st"><i></i><span>En direct</span></div>
   </div>
 </div>
@@ -154,23 +204,54 @@ function renderWaiting() {
   if (setMode('waiting')) stage.innerHTML = `<div class="center"><h2>Bienvenue à la grande finale</h2><p class="pulse">L'écran des résultats va bientôt s'allumer…</p></div>`;
 }
 
+const ord = (p) => (p === 1 ? '1re' : p + 'e');
+const scoreLine = (r, big) => `<div class="sc">Note finale <b>${fr(r.final)}</b>/100${big ? '<br>' : ' · '}Prestation ${r.jury_avg == null ? '–' : fr(r.jury_avg) + '/' + r.jury_max} · ${r.votes.toLocaleString('fr-FR')} votes (${fr(r.pct)} %)</div>`;
+let cerKey = null, cerLast = null;
+const pic = (r, cls = '') => (r.photo || r.thumb ? `<img class="${cls}" src="${esc(r.photo || r.thumb)}" alt="">` : NOTE);
+const CATL = { classique: 'Meilleure chorale classique', langue: 'Meilleure chorale en langue' };
 function renderPodium(d) {
-  if (!setMode('podium')) return; // une seule animation : on fige le podium
-  const top = d.rows.slice(0, 3), card = (r, p) => r ? `<div class="pod p${p}" id="pod${p}">${r.thumb ? `<img src="${esc(r.thumb)}" alt="">` : NOTE}<div class="n">${esc(r.name)}</div><div class="s">${r.votes.toLocaleString('fr-FR')} voix · ${fr(r.pct)} %</div><div class="blk">${p}</div></div>` : '<div class="pod" style="width:24vw"></div>';
-  stage.innerHTML = `<div class="drum" id="drum">Roulement de tambour…</div><div class="others" id="others"></div><div class="podium">${card(top[1], 2)}${card(top[0], 1)}${card(top[2], 3)}</div>`;
-  const others = d.rows.slice(3).map((r, i) => `${i + 4}. ${esc(r.name)} (${fr(r.pct)} %)`).join('  ·  ');
-  const at = (ms, fn) => podiumTimers.push(setTimeout(fn, ms));
-  at(1800, () => { $('#drum').textContent = 'À la troisième place…'; });
-  at(3200, () => $('#pod3')?.classList.add('in'));
-  at(6000, () => { $('#drum').textContent = 'À la deuxième place…'; });
-  at(7400, () => $('#pod2')?.classList.add('in'));
-  at(10500, () => { $('#drum').textContent = 'Et le grand vainqueur des Augustiniades est…'; });
-  at(14000, () => { $('#pod1')?.classList.add('in'); $('#drum').textContent = '🏆 Félicitations ! 🏆'; confetti(); });
-  at(17000, () => { if (others) { $('#others').innerHTML = others; $('#others').classList.add('in'); } });
+  const p = d.podium, c = p && p.cur;
+  if (!c) { if (setMode('podium-wait')) stage.innerHTML = `<div class="center"><h2>Proclamation des prix</h2><p class="pulse">Dans un instant…</p></div>`; return; }
+  const sig = JSON.stringify(c), group = (p.at || '') + ':' + c.g;
+  if (setMode('podium')) { cerKey = null; cerLast = null; }
+  if (sig === cerLast) return;
+  const newGroup = group !== cerKey; cerKey = group; cerLast = sig;
+  if (c.t !== 'duel' || !c.winner) stopConfetti();
+  if (c.t === 'open') {
+    stage.innerHTML = `<div class="center"><div class="kick">Les Augustiniades 2026</div><h2>Proclamation des prix</h2><div class="pills">${c.prizes.map((t, i) => `<span style="animation-delay:${0.3 + i * 0.25}s">${esc(t)}</span>`).join('')}</div></div>`;
+  } else if (c.t === 'ann') {
+    stage.innerHTML = `<div class="center"><div class="kick">Prix</div><div class="prize">${esc(c.title)}</div><div class="mystery">?</div><p class="pulse">Et le prix est décerné à…</p></div>`;
+  } else if (c.t === 'rev') {
+    stage.innerHTML = `<div class="drum">${esc(c.title)}</div><div class="win1">${pic(c.winner)}<div>${c.person ? `<div class="who">${esc(c.person)}</div>` : ''}<h2>${esc(c.winner.name)}</h2>${c.winner.final !== undefined ? scoreLine(c.winner, true) : ''}</div></div>`;
+    confetti(true);
+  } else if (c.t === 'pod') {
+    if (newGroup) stage.innerHTML = `<div class="drum" id="drum"></div><div class="podium" id="podium">${[2, 1, 3].map((pl) => (pl <= c.n ? `<div class="pod p${pl} wait" id="pod${pl}" data-r="0"></div>` : '<div class="pod" style="width:24vw;opacity:0"></div>')).join('')}</div>`;
+    const drum = $('#drum'), rev = (pl) => pl >= c.n - c.k + 1;
+    drum.className = 'drum' + (c.ann ? ' ann' : '');
+    drum.innerHTML = c.ann ? `Et la ${esc(c.title.toLowerCase())} est…` : c.k === c.n ? `🏆 ${esc(c.title)} 🏆` : `${esc(c.title)}${c.k === 0 ? '<small>Qui monte sur le podium ?</small>' : `<small>${ord(c.n - c.k + 1)} place</small>`}`;
+    for (let pl = 1; pl <= c.n; pl++) {
+      const el = $('#pod' + pl), r = c.rows[pl - 1], on = rev(pl) && !r.hidden;
+      if (el.dataset.r === (on ? '1' : '0') && !newGroup) continue;
+      el.dataset.r = on ? '1' : '0';
+      el.innerHTML = `<div class="ph-wrap">${on ? pic(r) : NOTE}<div class="q">?</div></div><div class="n">${on ? esc(r.name) : '&nbsp;'}</div>${on && r.final !== undefined ? scoreLine(r, true) : ''}<div class="blk">${pl}</div>`;
+      el.classList.toggle('wait', !on); el.classList.toggle('in', on);
+    }
+    if (c.k === c.n) confetti(true);
+  } else if (c.t === 'duel') {
+    if (newGroup) stage.innerHTML = `<div class="drum" id="drum"></div><div class="duel" id="duel">${c.finalists.map((f, i) => `${i ? '<div class="vs">ou</div>' : ''}<div class="fin" data-id="${f.id}">${pic(f)}<div class="n">${esc(f.name)}</div><div class="c">${esc(CATL[f.category] || '')}</div></div>`).join('')}</div>`;
+    const drum = $('#drum');
+    drum.className = 'drum' + (c.winner ? '' : ' ann');
+    drum.innerHTML = c.winner ? '🏆 Chorale de l\'année 🏆' : `${esc(c.title)}<small>Et la chorale de l'année est…</small>`;
+    $('#duel').classList.toggle('done', !!c.winner);
+    document.querySelectorAll('.fin').forEach((el) => { el.classList.toggle('win', +el.dataset.id === c.winner); el.classList.toggle('lose', !!c.winner && +el.dataset.id !== c.winner); });
+    if (c.winner) confetti(); else stopConfetti();
+  }
 }
 
 function render(d) {
+  if (PREVIEW) { d = { ...d, mode: pv.mode, podium: d.podium && { at: d.podium.at, step: pv.step, cur: d.podium.steps[pv.step] } }; }
   data = d;
+  if (d.social) { $('#social').hidden = !(d.social.facebook || d.social.tiktok); $('#s-fb').hidden = !d.social.facebook; $('#s-tt').hidden = !d.social.tiktok; }
   if (d.title) { const t = d.title.trim(), i = t.lastIndexOf(' '); $('#title').innerHTML = i > 0 ? `${esc(t.slice(0, i))} <em>${esc(t.slice(i + 1))}</em>` : `<em>${esc(t)}</em>`; }
   const o = $('#open'); o.textContent = d.votes_open ? 'Votes ouverts' : 'Votes clos'; o.className = 'open' + (d.votes_open ? '' : ' closed');
   if (!d.enabled) { renderWaiting(); $('#total').parentElement.style.visibility = 'hidden'; return; }
@@ -194,16 +275,31 @@ function connect() {
     if (es.readyState === EventSource.CLOSED) { clearTimeout(wd); wd = setTimeout(async () => { const r = await fetch('/api/live/ping').catch(() => null); if (r && r.status === 401) location.reload(); else connect(); }, 3000); }
   };
 }
-connect();
+// Aperçu réservé aux organisateurs : rien n'est diffusé sur l'écran public
+const PREVIEW = new URLSearchParams(location.search).has('apercu');
+const pv = { mode: 'podium', step: 0, raw: null };
+if (PREVIEW) {
+  $('#st').innerHTML = '<span style="color:#ffcf6b">APERÇU · non diffusé</span>';
+  const bar = document.createElement('div'); bar.className = 'pbar';
+  bar.innerHTML = `<b>APERÇU</b><button data-m="ranking">Classement</button><button data-m="suspense">Suspense</button><button data-m="podium">Proclamation</button>
+    <button data-s="-1">◀</button><span id="pv-step"></span><button data-s="1">▶</button>`;
+  document.body.appendChild(bar);
+  const upd = () => { bar.querySelectorAll('[data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === pv.mode)); const L = pv.raw?.podium?.labels || []; pv.step = Math.min(pv.step, Math.max(0, L.length - 1)); $('#pv-step').textContent = pv.mode === 'podium' ? `${pv.step + 1}/${L.length} · ${L[pv.step] || ''}` : ''; if (pv.raw) render(pv.raw); };
+  bar.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.m) { pv.mode = b.dataset.m; pv.step = 0; } if (b.dataset.s) pv.step = Math.max(0, Math.min((pv.raw?.podium?.steps.length || 1) - 1, pv.step + +b.dataset.s)); upd(); };
+  addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') bar.querySelector('[data-s="1"]').click(); if (e.key === 'ArrowLeft') bar.querySelector('[data-s="-1"]').click(); });
+  const load = async () => { const r = await fetch('/api/admin/preview').catch(() => null); if (r && r.status === 401) return (location.href = '/admin'); if (r && r.ok) { pv.raw = await r.json(); upd(); } };
+  load(); setInterval(load, 5000);
+} else connect();
 
 // Confettis
-const cv = $('#cf'), cx = cv.getContext('2d'); let parts = [], raf = null;
-function confetti() {
+const cv = $('#cf'), cx = cv.getContext('2d'); let parts = [], raf = null, confT = null;
+function confetti(once) { if (once) { stopConfetti(); burst(); clearTimeout(confT); confT = null; } else if (!confT) burst(); }
+function burst() {
   cv.width = innerWidth; cv.height = innerHeight;
   const cols = ['#e2b04a', '#f6d98f', '#ffffff', '#9b1e37', '#7be0a0', '#8fb3ff'];
   for (let i = 0; i < 260; i++) parts.push({ x: innerWidth / 2 + (Math.random() - .5) * innerWidth * .3, y: innerHeight * .55, vx: (Math.random() - .5) * 22, vy: -Math.random() * 24 - 8, s: Math.random() * 10 + 6, r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: cols[i % cols.length], life: 0 });
   if (!raf) tick();
-  podiumTimers.push(setTimeout(confetti, 4500));
+  confT = setTimeout(burst, 4500);
 }
 function tick() {
   cx.clearRect(0, 0, cv.width, cv.height);
@@ -211,7 +307,7 @@ function tick() {
   for (const p of parts) { p.vy += .45; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr; p.life++; cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.fillStyle = p.c; cx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); cx.restore(); }
   raf = parts.length ? requestAnimationFrame(tick) : null;
 }
-function stopConfetti() { parts = []; }
+function stopConfetti() { clearTimeout(confT); confT = null; parts = []; }
 
 // Plein écran et curseur
 const fs = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());

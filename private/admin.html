@@ -79,6 +79,33 @@ dialog .bd{padding:18px 20px}
 .chart i{flex:1;max-width:28px;background:var(--gold);border-radius:3px 3px 0 0;min-height:2px;position:relative}
 .chart i:hover{background:var(--navy)}
 .warn{background:#fff6e0;border:1px solid #f0d89c;border-radius:12px;padding:10px 14px;font-size:.88rem;margin-bottom:14px}
+.grid-in{width:100%;border-collapse:separate;border-spacing:0}
+.grid-in th,.grid-in td{padding:6px;border-top:1px solid var(--line);text-align:center}
+.grid-in th:first-child,.grid-in td:first-child{text-align:left}
+.grid-in input{width:76px;text-align:center;padding:9px 6px;font-size:1.05rem;font-weight:650}
+.grid-in input.saved{border-color:var(--green);background:#f0faf3}.grid-in input.bad{border-color:var(--red);background:#fdf0f2}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chips button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:8px 12px;font-weight:650;cursor:pointer;font-size:.88rem}
+.chips button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.chips button.ok::after{content:" ✓";color:var(--green)}.chips button.on.ok::after{color:#7be0a0}
+.inl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.inl input{width:auto;flex:1;min-width:140px}
+.item{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}.item span{flex:1}
+.ft td,.ft th{text-align:right;white-space:nowrap}.ft td:nth-child(2),.ft th:nth-child(2){text-align:left;white-space:normal}
+.ft tr.podi td{font-weight:700;background:#fbf6e9}.ft .fin{font:700 1.15rem var(--serif);color:var(--navy)}
+.big-step{font-size:1.05rem;padding:14px 18px}
+#aw-form select{font:inherit;padding:11px;border:1px solid var(--line);border-radius:12px;width:100%;background:#fff}
+#aw-form .inl select{flex:1}
+.runsheet{list-style:none;padding:0;margin:12px 0;display:grid;gap:4px;max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:6px}
+.runsheet li{padding:7px 10px;border-radius:8px;font-size:.92rem;cursor:pointer;display:flex;gap:8px}
+.runsheet li:hover{background:#f6f2e8}.runsheet li.done{color:var(--muted)}.runsheet li.cur{background:var(--navy);color:#fff;font-weight:650}
+.runsheet li.need{color:var(--red)}.runsheet li b{min-width:26px;text-align:right;opacity:.6}
+.stepinfo{background:#f3efe5;border-radius:12px;padding:12px 14px;margin:12px 0;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.82rem;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tag{display:inline-block;font-size:.72rem;font-weight:700;padding:2px 7px;border-radius:99px;background:#fdecef;color:var(--red)}
+.tag.ok{background:#e9f6ee;color:var(--green)}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -103,6 +130,9 @@ dialog .bd{padding:18px 20px}
   <nav class="atabs">
     <button data-tab="dash" class="on">Tableau de bord</button>
     <button data-tab="choirs">Chorales</button>
+    <button data-tab="jury">Jury</button>
+    <button data-tab="final">Résultats finaux</button>
+    <button data-tab="rap">Rapports PDF</button>
     <button data-tab="sec">Votes &amp; sécurité</button>
     <button data-tab="cfg">Réglages &amp; données</button>
   </nav>
@@ -114,9 +144,7 @@ dialog .bd{padding:18px 20px}
   <div class="tiles">
     <div class="tile"><b id="k-total">–</b><span>votes valides</span></div>
     <div class="tile"><b id="k-hour">–</b><span>dans la dernière heure</span></div>
-    <div class="tile"><b id="k-voters">–</b><span>connexions distinctes</span></div>
-    <div class="tile"><b id="k-cancel">–</b><span>votes annulés</span></div>
-    <div class="tile"><b id="k-block">–</b><span>tentatives bloquées</span></div>
+    <div class="tile"><b id="k-block">–</b><span>tentatives bloquées</span><small id="k-block-d" style="display:block;color:var(--muted);font-size:.78rem;margin-top:4px;line-height:1.35"></small></div>
   </div>
   <div class="cols">
     <div class="panel">
@@ -132,9 +160,9 @@ dialog .bd{padding:18px 20px}
       <div class="seg" id="mode">
         <button data-mode="ranking">📊 Classement<small>en direct</small></button>
         <button data-mode="suspense">🤫 Suspense<small>classement caché</small></button>
-        <button data-mode="podium" class="podium">🏆 Podium<small>révélation</small></button>
+        <button data-mode="podium" class="podium">🏆 Proclamation<small>des prix</small></button>
       </div>
-      <p class="hint">« Podium » lance l'animation : 3<sup>e</sup>, puis 2<sup>e</sup>, puis le vainqueur.</p>
+      <p class="hint">« Proclamation » affiche la cérémonie des prix. Elle se pilote pas à pas dans l'onglet Résultats finaux.</p>
       <div class="actions" style="margin-top:12px"><a class="b pri" href="/live" target="_blank">Ouvrir l'écran live ↗</a><button class="b" id="copy-live">Copier le lien secret du projecteur</button></div>
     </div>
   </div>
@@ -162,24 +190,159 @@ dialog .bd{padding:18px 20px}
   <div class="warn">💡 <b>Vidéos :</b> compressez chaque vidéo avant l'envoi (MP4 H.264, 720p, ~2 Mbit/s → 40 à 70 Mo pour 4 min) avec HandBrake. Gardez aussi une copie sur YouTube en « non répertoriée » et collez son lien : en cas de saturation du serveur, basculez sur YouTube dans « Réglages ».</div>
 </section>
 
+<!-- ============ Jury ============ -->
+<section data-pane="jury" hidden>
+  <div class="warn">📝 <b>Règlement intérieur, article 4.</b> Note finale = <b>70 %</b> prestation (moyenne des jurés sur la grille de 60 points de la catégorie) + <b>20 %</b> vote en ligne (part des votes totaux) + <b>10 %</b> note du clergé (comportement). Inscrivez les jurés, puis saisissez les notes après chaque passage : tout s'enregistre automatiquement.</div>
+  <div class="cols">
+    <div class="panel">
+      <h2>1. Membres du jury</h2>
+      <div id="j-list"></div>
+      <form class="inl" id="j-add" style="margin-top:10px"><input type="text" name="name" placeholder="Nom du juré" required maxlength="120"><button class="b pri">＋ Ajouter</button></form>
+    </div>
+    <div class="panel">
+      <h2>2. Critères de notation <small style="font:400 .85rem var(--sans);color:var(--muted)">(grille du règlement)</small></h2>
+      <div id="c-list"></div>
+      <form class="inl" id="c-add" style="margin-top:10px"><select name="category" style="font:inherit;padding:11px;border:1px solid var(--line);border-radius:12px"><option value="classique">Classique</option><option value="langue">En langue</option></select><input type="text" name="name" placeholder="Nouveau critère" required maxlength="120"><input type="number" name="max_points" placeholder="sur…" min="1" max="1000" step="0.5" required style="max-width:90px;flex:none"><button class="b pri">＋ Ajouter</button></form>
+      <p class="hint" id="c-total"></p>
+    </div>
+  </div>
+  <div class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div><h2>3. Saisie des notes</h2><p class="sub" style="margin:0">Choisissez la chorale, puis tapez les notes. Chaque case s'enregistre seule (vert = enregistré).</p></div>
+      <div class="actions"><a class="b" href="/api/admin/jury.csv">⬇ Exporter les notes (CSV)</a><button class="b red" id="notes-clear" type="button">🧹 Effacer toutes les notes (après un essai)</button></div>
+    </div>
+    <div class="chips" id="s-choirs" style="margin-top:14px"></div>
+    <div class="tblw" id="s-grid"></div>
+  </div>
+  <div class="panel">
+    <h2>4. Note du clergé (comportement) <small style="font:400 .85rem var(--sans);color:var(--muted)" id="cl-max"></small></h2>
+    <p class="sub">Une note par chorale, comptée pour 10 % de la note finale.</p>
+    <div class="tblw"><table class="grid-in" id="cl-grid"></table></div>
+  </div>
+  <div class="panel">
+    <h2>Récapitulatif des notes du jury</h2>
+    <p class="sub">Total de chaque juré sur 60 points. Une case vide = notes incomplètes.</p>
+    <div class="tblw"><table id="s-recap"></table></div>
+  </div>
+</section>
+
+<!-- ============ Rapports PDF ============ -->
+<section data-pane="rap" hidden>
+  <div class="warn" id="r-diff" hidden></div>
+  <div class="panel">
+    <h2>Rapport officiel de l'événement</h2>
+    <p class="sub">Palmarès, prix spéciaux, tableau des notes totales, classements, vote en ligne, une fiche par chorale, un relevé par juré et la page de signatures.</p>
+    <div class="actions"><a class="b pri" href="/api/admin/rapport/general.pdf">⬇ Télécharger le rapport complet</a><a class="b" href="/api/admin/rapport/general.pdf?voir=1" target="_blank">👁 Ouvrir</a></div>
+  </div>
+  <div class="panel">
+    <h2>Par chorale</h2>
+    <p class="sub">« Fiche complète » : les notes de tous les jurés sur tous les critères et le total final. Les boutons à droite donnent la notation d'un seul juré.</p>
+    <div class="tblw"><table id="r-ch"></table></div>
+  </div>
+  <div class="panel">
+    <h2>Par membre du jury</h2>
+    <p class="sub">Toutes les notes attribuées par un juré, pour toutes les chorales.</p>
+    <div class="actions" id="r-ju"></div>
+  </div>
+</section>
+
+<!-- ============ Résultats finaux ============ -->
+<section data-pane="final" hidden>
+  <div class="cols">
+    <div class="panel">
+      <h2>Mode de calcul</h2>
+      <form class="f" id="w-form">
+        <div class="inl" style="align-items:flex-end">
+          <label style="flex:1">Prestation (jury) %<input type="number" name="w_jury" min="0" max="100"></label>
+          <label style="flex:1">Vote en ligne %<input type="number" name="w_online" min="0" max="100"></label>
+          <label style="flex:1">Clergé %<input type="number" name="w_clergy" min="0" max="100"></label>
+        </div>
+        <label>Note du clergé saisie sur<input type="number" name="clergy_max" min="1" max="1000" style="max-width:120px"></label>
+        <p class="hint" style="margin:0" id="w-ex"></p>
+        <button class="b pri" style="justify-self:start">Enregistrer</button>
+      </form>
+    </div>
+    <div class="panel">
+      <h2>1. Lauréats des prix spéciaux</h2>
+      <p class="sub">Désignés par le jury et le clergé. Un prix laissé vide n'est pas proclamé.</p>
+      <form class="f" id="aw-form">
+        <label>Révélation musicale de l'année<select name="revelation" class="aw-ch"></select></label>
+        <label>Meilleure chorégraphie<select name="choregraphie" class="aw-ch"></select></label>
+        <label>Meilleur maître de chœur<div class="inl"><input type="text" name="maitre_person" placeholder="Nom du maître de chœur" maxlength="120"><select name="maitre" class="aw-ch"></select></div></label>
+        <label>Chorale de l'année <small>Choisie entre les 2 lauréates de catégorie.</small><select name="annee" id="aw-annee"></select></label>
+        <button class="b pri" style="justify-self:start">Enregistrer les lauréats</button>
+      </form>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>2. Proclamation sur l'écran live</h2>
+    <p class="sub">Ordre : prix spéciaux → podium <b>Classique</b> → podium <b>En langue</b> → <b>Chorale de l'année</b>. Les podiums viennent du classement <b>figé</b> : les votes ou notes arrivés après ne changent plus rien. Chaque clic avance d'une étape : vous gardez la main pour les commentaires.</p>
+    <div class="inl" style="flex-wrap:wrap;gap:14px">
+      <label style="display:flex;gap:8px;align-items:center;font-weight:650">Places par podium <select id="p-count" style="font:inherit;padding:8px;border:1px solid var(--line);border-radius:10px"><option value="1">1 (lauréat seul)</option><option value="2">2</option><option value="3">3</option></select></label>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:650"><input type="checkbox" id="p-scores" style="width:20px;height:20px;flex:none;padding:0"> Afficher les notes à l'écran</label>
+      <button class="b" id="p-freeze">📌 Figer le classement maintenant</button>
+    </div>
+    <div class="stepinfo" id="p-info"></div>
+    <div class="actions">
+      <button class="b" id="p-prev">◀ Revenir</button>
+      <button class="b pri big-step" id="p-next">▶</button>
+      <button class="b" id="p-show">📺 Afficher la proclamation sur l'écran live</button>
+    </div>
+    <ol class="runsheet" id="p-run"></ol>
+    <div class="actions" style="margin-top:10px"><a class="b" href="/live?apercu=1" target="_blank">👁 Aperçu sans diffuser ↗</a><button class="b red" id="p-clear">Réinitialiser la proclamation</button></div>
+  </div>
+  <div class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div><h2>Classement final (en direct, visible uniquement ici)</h2><p class="sub" style="margin:0" id="f-sub"></p>
+        <div class="seg" id="f-cat" style="grid-template-columns:repeat(3,auto);margin-top:10px;display:inline-grid"><button data-c="">Général</button><button data-c="classique">Classique</button><button data-c="langue">En langue</button></div></div>
+      <a class="b" href="/api/admin/final.csv">⬇ Classement final (CSV)</a>
+    </div>
+    <div class="tblw"><table class="ft" id="f-table"></table></div>
+  </div>
+  <div class="panel">
+    <h2>Évolution des votes en ligne</h2>
+    <p class="sub">Votes valides cumulés par chorale, heure par heure (heure de Douala).</p>
+    <div id="evo"></div>
+  </div>
+</section>
+
 <!-- ============ Sécurité ============ -->
 <section data-pane="sec" hidden>
   <div class="panel">
     <h2>Votes suspects</h2>
-    <p class="sub">Les adresses IP et empreintes sont hachées : impossible de savoir qui a voté, mais on peut repérer qu'un même appareil ou une même connexion a voté plusieurs fois. Attention : le wifi de l'église ou d'une famille regroupe légitimement plusieurs votants.</p>
-    <h3 style="font:650 1rem var(--sans);margin:14px 0 6px">Rafales (≥ 3 votes la même minute depuis la même connexion)</h3>
-    <div class="tblw"><table id="t-burst"></table></div>
-    <h3 style="font:650 1rem var(--sans);margin:18px 0 6px">Même appareil (empreinte), plusieurs votes</h3>
+    <p class="sub">Les adresses IP et empreintes sont hachées : impossible de savoir qui a voté, mais on peut repérer qu'un même appareil ou une même connexion a voté plusieurs fois. Attention : le wifi de l'église, une famille ou des téléphones du même modèle regroupent légitimement plusieurs votants.</p>
+    <h3 style="font:650 1rem var(--sans);margin:14px 0 6px">Même appareil, plusieurs votes <small style="color:var(--muted);font-weight:400">— « Suspect » = au moins 8 votes, presque tous pour la même chorale, à intervalles réguliers (souvent en changeant de connexion : mode avion, VPN)</small></h3>
     <div class="tblw"><table id="t-fp"></table></div>
+    <h3 style="font:650 1rem var(--sans);margin:18px 0 6px">Rafales (≥ 3 votes la même minute depuis la même connexion)</h3>
+    <div class="tblw"><table id="t-burst"></table></div>
     <h3 style="font:650 1rem var(--sans);margin:18px 0 6px">Même connexion internet (≥ 3 votes)</h3>
     <div class="tblw"><table id="t-ip"></table></div>
   </div>
   <div class="panel">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-      <div><h2>Journal des votes</h2><p class="sub" style="margin:0">Les 300 derniers votes (heure de Douala).</p></div>
+      <div><h2>Votes annulés</h2><p class="sub" style="margin:0">Regroupés par appareil. « Rétablir » remet ces votes dans le décompte.</p></div>
+      <button class="b" id="restore-all">↺ Rétablir TOUS les votes annulés</button>
+    </div>
+    <div class="tblw"><table id="t-cancel"></table></div>
+  </div>
+  <div class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div><h2>Journal des votes</h2><p class="sub" style="margin:0" id="log-sub">Heure de Douala.</p></div>
       <a class="b" href="/api/admin/votes.csv">⬇ Journal complet (CSV)</a>
     </div>
+    <div class="inl" style="margin:12px 0">
+      <div class="seg" id="log-f" style="grid-template-columns:repeat(3,auto)"><button data-f="">Tous</button><button data-f="valid">Valides</button><button data-f="cancelled">Annulés</button></div>
+      <input type="text" id="log-fp" placeholder="Filtrer par appareil (ex. bc6b0a39)" style="max-width:260px">
+      <button class="b red" id="sel-cancel" disabled>Annuler la sélection</button>
+      <button class="b" id="sel-restore" disabled>Rétablir la sélection</button>
+    </div>
     <div class="tblw"><table id="t-log"></table></div>
+    <button class="b" id="log-more" style="margin-top:10px">Afficher plus de votes</button>
+  </div>
+  <div class="panel">
+    <h2>Historique des actions des organisateurs</h2>
+    <p class="sub">Pour la transparence : annulations, rétablissements, réglages, podium…</p>
+    <div class="tblw"><table id="t-hist"></table></div>
   </div>
 </section>
 
@@ -198,7 +361,8 @@ dialog .bd{padding:18px 20px}
       <h2>Protection anti-fraude</h2>
       <form class="f" id="cfg-sec">
         <label>Votes maximum par connexion internet <small>5 à 10 conseillé. Augmentez si des familles ou le wifi de l'église sont bloqués.</small><input type="number" name="ip_limit" min="1" max="1000"></label>
-        <div class="tg" style="padding-top:0"><div><b>Bloquer même appareil + même connexion</b><small>Plus strict : peut gêner des téléphones identiques sur le même wifi.</small></div><button type="button" class="sw" role="switch" data-set="fp_block"></button></div>
+        <label>Votes maximum par appareil en 30 minutes <small>Bloque ceux qui votent en boucle en changeant de connexion (mode avion, VPN). 3 conseillé, 0 = désactivé.</small><input type="number" name="fp_rate_max" min="0" max="100"></label>
+        <div class="tg" style="padding-top:0"><div><b>Bloquer les votes en rafale (recommandé)</b><small>Un téléphone semblable, sur une autre connexion, doit attendre 1 heure avant un nouveau vote pour la même chorale. Deux personnes avec le même modèle d'iPhone peuvent ainsi voter.</small></div><button type="button" class="sw" role="switch" data-set="device_once"></button></div>
         <p class="hint" id="ts-state" style="margin:0"></p>
         <button class="b pri" style="justify-self:start">Enregistrer</button>
       </form>
@@ -212,6 +376,16 @@ dialog .bd{padding:18px 20px}
       </div>
     </div>
     <div class="panel">
+      <h2>Réseaux sociaux</h2>
+      <p class="sub">QR codes et boutons « Abonnez-vous » affichés sur le site et sur l'écran live. Laisser vide pour masquer.</p>
+      <form class="f" id="cfg-social">
+        <label>Page Facebook<input type="url" name="facebook_url" placeholder="https://www.facebook.com/…"></label>
+        <label>Compte TikTok<input type="url" name="tiktok_url" placeholder="https://www.tiktok.com/@…"></label>
+        <div class="qr" id="soc-qr"></div>
+        <button class="b pri" style="justify-self:start">Enregistrer</button>
+      </form>
+    </div>
+    <div class="panel">
       <h2>QR code du site</h2>
       <p class="sub">À imprimer sur les affiches et à projeter à l'église.</p>
       <div class="qr"><img src="/qr.svg" alt="QR code du site"><div><code id="pub-url"></code><div class="actions" style="margin-top:10px"><a class="b" href="/qr.svg" download="qr-augustiniades.svg">⬇ Télécharger le QR code</a></div></div></div>
@@ -221,7 +395,9 @@ dialog .bd{padding:18px 20px}
     <h2>Données</h2>
     <p class="sub">Faites une sauvegarde juste avant l'ouverture des votes, puis régulièrement.</p>
     <div class="actions">
-      <a class="b" href="/api/admin/export.csv">⬇ Résultats (CSV)</a>
+      <a class="b" href="/api/admin/export.csv">⬇ Résultats du vote en ligne (CSV)</a>
+      <a class="b" href="/api/admin/final.csv">⬇ Classement final (CSV)</a>
+      <a class="b" href="/api/admin/jury.csv">⬇ Notes du jury (CSV)</a>
       <a class="b" href="/api/admin/votes.csv">⬇ Journal des votes (CSV)</a>
       <a class="b" href="/api/admin/backup">💾 Sauvegarde complète de la base</a>
     </div>
@@ -244,6 +420,7 @@ dialog .bd{padding:18px 20px}
       <label>Présentation<textarea name="description" rows="5" maxlength="4000" placeholder="Histoire de la chorale, chef de chœur, chant interprété…"></textarea></label>
       <label>Photo <small>JPG ou PNG. Redimensionnée et optimisée automatiquement.</small><span class="cur" id="cur-photo"></span><input type="file" name="photo" accept="image/*"></label>
       <label>Vidéo de la prestation <small>MP4 720p conseillé, 600 Mo maximum.</small><span class="cur" id="cur-video"></span><input type="file" name="video" accept="video/mp4,video/*"></label>
+      <label>Catégorie<select name="category" style="font:inherit;padding:12px;border:1px solid var(--line);border-radius:12px"><option value="classique">Classique</option><option value="langue">En langue</option></select></label>
       <label>Lien YouTube de secours <small>Facultatif – vidéo « non répertoriée ».</small><input type="url" name="youtube_url" placeholder="https://youtu.be/…"></label>
       <div class="prog" id="prog"><i></i></div>
       <div id="cf-msg"></div>
@@ -284,6 +461,9 @@ $$('[data-tab]').forEach((b) => (b.onclick = () => {
   $$('[data-tab]').forEach((x) => x.classList.toggle('on', x === b));
   $$('[data-pane]').forEach((p) => (p.hidden = p.dataset.pane !== b.dataset.tab));
   if (b.dataset.tab === 'sec') loadVotes();
+  if (b.dataset.tab === 'jury') loadJury();
+  if (b.dataset.tab === 'final') loadFinal();
+  if (b.dataset.tab === 'rap') loadRap();
   history.replaceState(null, '', '#' + b.dataset.tab);
 }));
 
@@ -291,15 +471,21 @@ let S, poll;
 async function load() {
   S = await api('/api/admin/state');
   const s = S.settings;
-  $('#k-total').textContent = S.total; $('#k-hour').textContent = S.lastHour; $('#k-voters').textContent = S.voters; $('#k-cancel').textContent = S.cancelled;
+  $('#k-total').textContent = S.total; $('#k-hour').textContent = S.lastHour;
   $('#k-block').textContent = S.blocked.reduce((a, b) => a + b.n, 0);
+  const BL = { token: 'a déjà voté', device: 'téléphone semblable (pause 1 h)', fingerprint: 'même téléphone', fp_rate: 'votes en rafale', ip: 'limite par connexion', captcha: 'anti-robot', nonce: 'page expirée / robot', fingerprint_invalid: 'navigateur non vérifié' };
+  const agg = {}; S.blocked.forEach((b) => { const l = BL[b.reason] || b.reason; agg[l] = (agg[l] || 0) + b.n; });
+  $('#k-block-d').textContent = Object.entries(agg).sort((a, b) => b[1] - a[1]).map(([l, n]) => `${l} : ${n}`).join(' · ');
   $('#k-block').parentElement.title = S.blocked.map((b) => ({ token: 'déjà voté', fingerprint: 'même appareil', ip: 'limite connexion', captcha: 'anti-robot' }[b.reason] + ' : ' + b.n)).join('\n');
   $$('.sw[data-set]').forEach((b) => b.setAttribute('aria-checked', !!s[b.dataset.set]));
   $$('#mode button').forEach((b) => b.classList.toggle('on', b.dataset.mode === s.live_mode));
   $$('#vsrc button').forEach((b) => b.classList.toggle('on', b.dataset.v === s.video_source));
   const ft = $('#cfg-text'), fs = $('#cfg-sec');
   if (document.activeElement?.form !== ft) { ft.title.value = s.title; ft.subtitle.value = s.subtitle; }
-  if (document.activeElement?.form !== fs) fs.ip_limit.value = s.ip_limit;
+  if (document.activeElement?.form !== fs) { fs.ip_limit.value = s.ip_limit; fs.fp_rate_max.value = s.fp_rate_max; }
+  const fso = $('#cfg-social');
+  if (document.activeElement?.form !== fso) { fso.facebook_url.value = s.facebook_url || ''; fso.tiktok_url.value = s.tiktok_url || ''; }
+  $('#soc-qr').innerHTML = [['facebook', 'Facebook', s.facebook_url], ['tiktok', 'TikTok', s.tiktok_url]].filter((x) => x[2]).map(([k, l]) => `<div style="text-align:center"><img src="/qr.svg?for=${k}&t=${encodeURIComponent(S.settings[k + '_url'])}" alt="" style="width:110px;height:110px"><br><small>${l}</small></div>`).join('');
   $('#ts-state').innerHTML = S.turnstile ? '✅ Anti-robot Cloudflare Turnstile actif.' : 'ℹ️ Anti-robot Cloudflare Turnstile non configuré (clés à ajouter dans la configuration du serveur).';
   $('#pub-url').textContent = S.public_url;
   // Classement
@@ -313,7 +499,7 @@ async function load() {
   $('#list').innerHTML = S.choirs.map((c, i) => `<div class="ch">
       <div class="ord"><button class="b" data-up="${i}" ${i ? '' : 'disabled'} aria-label="Monter">↑</button><button class="b" data-down="${i}" ${i < S.choirs.length - 1 ? '' : 'disabled'} aria-label="Descendre">↓</button></div>
       ${c.thumb_path ? `<img src="${esc(c.thumb_path)}" alt="">` : NOTE}
-      <div><h3>${i + 1}. ${esc(c.name)}</h3><div class="meta">${c.votes} vote(s) · ${c.video_path ? '🎬 vidéo' : '<span style="color:var(--red)">⚠ pas de vidéo</span>'}${c.youtube_url ? ' · ▶ YouTube' : ''}${c.photo_path ? '' : ' · <span style="color:var(--red)">⚠ pas de photo</span>'}</div></div>
+      <div><h3>${i + 1}. ${esc(c.name)}</h3><div class="meta">${c.category === 'classique' ? 'Classique' : 'En langue'} · ${c.votes} vote(s) · ${c.video_path ? '🎬 vidéo' : '<span style="color:var(--red)">⚠ pas de vidéo</span>'}${c.youtube_url ? ' · ▶ YouTube' : ''}${c.photo_path ? '' : ' · <span style="color:var(--red)">⚠ pas de photo</span>'}</div></div>
       <div class="actions"><a class="b" href="/chorale/${c.id}" target="_blank">Voir</a><button class="b" data-edit="${c.id}">Modifier</button><button class="b red" data-del="${c.id}">Supprimer</button></div></div>`).join('') || '<p class="sub">Aucune chorale. Cliquez sur « Ajouter une chorale ».</p>';
 }
 
@@ -329,13 +515,14 @@ document.addEventListener('click', async (e) => {
 });
 $('#mode').onclick = async (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.mode === 'podium' && !confirm('Révéler le podium sur l\'écran live maintenant ?')) return;
+  if (b.dataset.mode === 'podium' && !confirm('Afficher la proclamation des prix sur l\'écran live maintenant ?')) return;
   await api('/api/admin/settings', { json: { live_mode: b.dataset.mode } }); toast('Écran live mis à jour'); load();
 };
 $('#vsrc').onclick = async (e) => { const b = e.target.closest('button'); if (!b) return; await api('/api/admin/settings', { json: { video_source: b.dataset.v } }); toast('Source des vidéos : ' + b.textContent.trim()); load(); };
 $('#copy-live').onclick = async () => { try { await navigator.clipboard.writeText(S.live_url); toast('Lien copié : à ouvrir sur l\'ordinateur du projecteur'); } catch { prompt('Lien secret de l\'écran live :', S.live_url); } };
 $('#cfg-text').onsubmit = async (e) => { e.preventDefault(); await api('/api/admin/settings', { json: { title: e.target.title.value, subtitle: e.target.subtitle.value } }); toast('Textes enregistrés'); load(); };
-$('#cfg-sec').onsubmit = async (e) => { e.preventDefault(); await api('/api/admin/settings', { json: { ip_limit: e.target.ip_limit.value } }); toast('Enregistré'); load(); };
+$('#cfg-sec').onsubmit = async (e) => { e.preventDefault(); await api('/api/admin/settings', { json: { ip_limit: e.target.ip_limit.value, fp_rate_max: e.target.fp_rate_max.value } }); toast('Enregistré'); load(); };
+$('#cfg-social').onsubmit = async (e) => { e.preventDefault(); await api('/api/admin/settings', { json: { facebook_url: e.target.facebook_url.value.trim(), tiktok_url: e.target.tiktok_url.value.trim() } }); toast('Liens enregistrés'); load(); };
 $('#reset').onclick = async () => {
   const v = prompt('Cela supprime DÉFINITIVEMENT tous les votes (à faire après les tests).\nFaites d\'abord une sauvegarde.\n\nTapez EFFACER pour confirmer :');
   if (v !== 'EFFACER') return; await api('/api/admin/reset', { json: { confirm: 'EFFACER' } }); toast('Tous les votes ont été supprimés'); load();
@@ -367,6 +554,7 @@ $('#dlg-x').onclick = () => dlg.close();
 function openForm(c) {
   editing = c; cf.reset(); $('#cf-msg').innerHTML = ''; $('#prog').style.display = 'none';
   $('#dlg-t').textContent = c ? 'Modifier « ' + c.name + ' »' : 'Ajouter une chorale';
+  cf.category.value = c?.category || 'langue';
   cf.name.value = c?.name || ''; cf.description.value = c?.description || ''; cf.youtube_url.value = c?.youtube_url || '';
   $('#cur-photo').innerHTML = c?.photo_path ? `<img src="${esc(c.thumb_path || c.photo_path)}" alt=""> Photo actuelle – choisissez un fichier pour la remplacer <label style="display:inline-flex;gap:4px;font-weight:400"><input type="checkbox" name="remove_photo" value="1"> retirer</label>` : '';
   $('#cur-video').innerHTML = c?.video_path ? `🎬 <a href="${esc(c.video_path)}" target="_blank">Vidéo actuelle</a> – choisissez un fichier pour la remplacer <label style="display:inline-flex;gap:4px;font-weight:400"><input type="checkbox" name="remove_video" value="1"> retirer</label>` : '';
@@ -394,25 +582,237 @@ cf.onsubmit = (e) => {
 };
 
 // Votes & sécurité
+const logF = { status: '', fp: '', limit: 200 };
 async function loadVotes() {
-  const d = await api('/api/admin/votes?limit=300');
-  const grp = (rows, kind, extra) => rows.length ? `<tr><th>${kind === 'ip' ? 'Connexion' : 'Appareil'}</th>${extra ? '<th>Minute</th>' : ''}<th>Votes</th><th>Chorales</th><th>Période</th><th></th></tr>` + rows.map((r) => `<tr><td><code>${esc(r.short)}</code></td>${extra ? `<td>${esc(fmtDate(r.minute + ':00').slice(0, -3))}</td>` : ''}<td><b>${r.n}</b></td><td>${esc(r.choirs)}</td><td>${r.first ? esc(fmtDate(r.first)) + ' → ' + esc(fmtDate(r.last)) : ''}</td><td><button class="b red" data-k="${esc(r.k)}" data-kind="${kind}" data-n="${r.n}">Annuler ces votes</button></td></tr>`).join('') : '<tr><td class="sub" style="color:var(--green)">✓ Rien de suspect.</td></tr>';
+  const d = await api(`/api/admin/votes?limit=${logF.limit}&status=${logF.status}&fp=${encodeURIComponent(logF.fp)}`);
+  const per = (r) => (r.first ? esc(fmtDate(r.first)) + ' → ' + esc(fmtDate(r.last)) : '');
+  const grp = (rows, kind, extra) => rows.length ? `<tr><th>${kind === 'ip' ? 'Connexion' : 'Appareil'}</th>${extra ? '<th>Minute</th>' : ''}<th>Votes</th><th>Chorales</th><th>Période</th><th></th></tr>` + rows.map((r) => `<tr><td><code>${esc(r.short)}</code></td>${extra ? `<td>${esc(fmtDate(r.minute + ':00').slice(0, -3))}</td>` : ''}<td><b>${r.n}</b></td><td>${esc(r.choirs)}</td><td>${per(r)}</td><td><button class="b red" data-k="${esc(r.k)}" data-kind="${kind}" data-n="${r.n}">Annuler ces votes</button></td></tr>`).join('') : '<tr><td class="sub" style="color:var(--green)">✓ Rien de suspect.</td></tr>';
   $('#t-burst').innerHTML = grp(d.bursts, 'ip', true);
-  $('#t-fp').innerHTML = grp(d.byFp, 'fp');
   $('#t-ip').innerHTML = grp(d.byIp, 'ip');
-  $('#t-log').innerHTML = d.log.length ? '<tr><th>#</th><th>Date</th><th>Chorale</th><th>Connexion</th><th>Appareil</th><th></th></tr>' + d.log.map((v) => `<tr class="${v.cancelled ? 'x' : ''}"><td>${v.id}</td><td>${esc(fmtDate(v.created_at))}</td><td>${esc(v.choir)}</td><td><code>${esc(v.ip || '–')}</code></td><td><code>${esc(v.fp || '–')}</code></td><td style="text-decoration:none"><button class="b ${v.cancelled ? '' : 'red'}" data-vid="${v.id}" data-restore="${v.cancelled}">${v.cancelled ? 'Rétablir' : 'Annuler'}</button></td></tr>`).join('') : '<tr><td class="sub">Aucun vote pour le moment.</td></tr>';
+  $('#t-fp').innerHTML = d.byFp.length ? '<tr><th>Appareil</th><th>Votes valides</th><th>Connexions</th><th>Chorale principale</th><th>Intervalle moyen</th><th>Période</th><th></th></tr>' + d.byFp.map((r) => `<tr>
+      <td><code>${esc(r.short)}</code> ${r.suspect ? '<span class="tag">Suspect</span>' : ''}</td><td><b>${r.n}</b></td><td>${r.ips}</td>
+      <td>${esc(r.main)} <b>(${r.main_n})</b>${r.nch > 1 ? `<br><small style="color:var(--muted)">+ ${r.nch - 1} autre(s) chorale(s)</small>` : ''}</td>
+      <td>${r.rate === null ? '' : r.rate < 120 ? `<b style="color:var(--red)">${r.rate} s</b>` : r.rate < 3600 ? Math.round(r.rate / 60) + ' min' : Math.round(r.rate / 3600) + ' h'}</td><td>${per(r)}</td>
+      <td class="actions" style="flex-wrap:nowrap"><button class="b" data-see="${esc(r.short)}">Voir</button><button class="b red" data-k="${esc(r.k)}" data-kind="fp" data-n="${r.n}">Annuler</button></td></tr>`).join('') : '<tr><td class="sub" style="color:var(--green)">✓ Rien de suspect.</td></tr>';
+  $('#t-cancel').innerHTML = d.cancelledGroups.length ? '<tr><th>Appareil</th><th>Votes annulés</th><th>Chorales</th><th>Période</th><th>Encore valides</th><th></th></tr>' + d.cancelledGroups.map((r) => `<tr><td><code>${esc(r.short || '–')}</code></td><td><b>${r.n}</b></td><td>${esc((r.choirs || '').replace(/,/g, ', '))}</td><td>${per(r)}</td><td>${r.still_valid}</td>
+      <td class="actions" style="flex-wrap:nowrap"><button class="b" data-see="${esc(r.short || '')}" data-st="cancelled">Voir</button>${r.k ? `<button class="b" data-rk="${esc(r.k)}" data-n="${r.n}">Rétablir</button>` : ''}</td></tr>`).join('') : '<tr><td class="sub">Aucun vote annulé.</td></tr>';
+  $('#restore-all').disabled = !d.cancelledGroups.length;
+  $$('#log-f button').forEach((b) => b.classList.toggle('on', b.dataset.f === logF.status));
+  $('#log-sub').textContent = `${d.count} vote(s)${logF.status === 'cancelled' ? ' annulé(s)' : logF.status === 'valid' ? ' valide(s)' : ''}${logF.fp ? ' de l’appareil ' + logF.fp : ''} · ${d.log.length < d.count ? 'les ' + d.log.length + ' plus récents affichés · ' : ''}heure de Douala.`;
+  $('#t-log').innerHTML = d.log.length ? '<tr><th><input type="checkbox" id="sel-all" aria-label="Tout sélectionner"></th><th>#</th><th>Date</th><th>Chorale</th><th>Connexion</th><th>Appareil</th><th></th></tr>' + d.log.map((v) => `<tr class="${v.cancelled ? 'x' : ''}"><td style="text-decoration:none"><input type="checkbox" class="sel" value="${v.id}"></td><td>${v.id}</td><td>${esc(fmtDate(v.created_at))}</td><td>${esc(v.choir)}</td><td><code>${esc(v.ip || '–')}</code></td><td><code>${esc(v.fp || '–')}</code></td><td style="text-decoration:none"><button class="b ${v.cancelled ? '' : 'red'}" data-vid="${v.id}" data-restore="${v.cancelled}">${v.cancelled ? 'Rétablir' : 'Annuler'}</button></td></tr>`).join('') : '<tr><td class="sub">Aucun vote.</td></tr>';
+  selUpd(); $('#log-more').hidden = d.log.length >= d.count;
+  $('#t-hist').innerHTML = d.history.length ? '<tr><th>Date</th><th>Action</th><th>Détail</th><th>Votes</th></tr>' + d.history.map((h) => `<tr><td>${esc(fmtDate(h.created_at))}</td><td><b>${esc(h.action)}</b></td><td>${esc(h.detail)}</td><td>${h.n ?? ''}</td></tr>`).join('') : '<tr><td class="sub">Aucune action enregistrée pour le moment.</td></tr>';
 }
+const selIds = () => $$('#t-log .sel:checked').map((x) => +x.value);
+function selUpd() { const n = selIds().length; $('#sel-cancel').disabled = $('#sel-restore').disabled = !n; $('#sel-cancel').textContent = `Annuler la sélection${n ? ' (' + n + ')' : ''}`; $('#sel-restore').textContent = `Rétablir la sélection${n ? ' (' + n + ')' : ''}`; }
+$('#t-log').onchange = (e) => { if (e.target.id === 'sel-all') $$('#t-log .sel').forEach((x) => (x.checked = e.target.checked)); selUpd(); };
+$('#log-f').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; logF.status = b.dataset.f; loadVotes(); };
+let fpT; $('#log-fp').oninput = (e) => { clearTimeout(fpT); fpT = setTimeout(() => { logF.fp = e.target.value.trim().slice(0, 32); loadVotes(); }, 400); };
 $('[data-pane=sec]').onclick = async (e) => {
-  const b = e.target.closest('button'); if (!b) return;
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const post = (json) => api('/api/admin/votes/cancel', { json });
+  if (b.id === 'log-more') { logF.limit += 500; return loadVotes(); }
+  if (b.dataset.see !== undefined) { logF.fp = b.dataset.see; logF.status = b.dataset.st || ''; $('#log-fp').value = logF.fp; await loadVotes(); $('#t-log').scrollIntoView({ behavior: 'smooth' }); return; }
   if (b.dataset.k) {
-    if (!confirm(`Annuler les ${b.dataset.n} votes de cette ${b.dataset.kind === 'ip' ? 'connexion' : 'empreinte d\'appareil'} ?\n(Ils peuvent être rétablis un par un depuis le journal.)`)) return;
-    const r = await api('/api/admin/votes/cancel', { json: { [b.dataset.kind]: b.dataset.k } }); toast(r.n + ' vote(s) annulé(s)');
+    if (!confirm(`Annuler les ${b.dataset.n} votes de cette ${b.dataset.kind === 'ip' ? 'connexion' : 'empreinte d\'appareil'} ?\n(Vous pourrez les rétablir dans « Votes annulés ».)`)) return;
+    const r = await post({ [b.dataset.kind]: b.dataset.k }); toast(r.n + ' vote(s) annulé(s)');
+  } else if (b.dataset.rk) {
+    if (!confirm(`Rétablir les ${b.dataset.n} votes annulés de cet appareil ?`)) return;
+    const r = await post({ fp: b.dataset.rk, restore: true }); toast(r.n + ' vote(s) rétabli(s)');
+  } else if (b.id === 'restore-all') {
+    if (!confirm('Rétablir TOUS les votes annulés ?\nIls seront de nouveau comptés dans les résultats.')) return;
+    const r = await post({ all_cancelled: true, restore: true }); toast(r.n + ' vote(s) rétabli(s)');
+  } else if (b.id === 'sel-cancel' || b.id === 'sel-restore') {
+    const ids = selIds(), restore = b.id === 'sel-restore';
+    if (!confirm(`${restore ? 'Rétablir' : 'Annuler'} ${ids.length} vote(s) sélectionné(s) ?`)) return;
+    const r = await post({ ids, restore }); toast(`${r.n} vote(s) ${restore ? 'rétabli(s)' : 'annulé(s)'}`);
   } else if (b.dataset.vid) {
     const restore = b.dataset.restore === '1';
-    await api('/api/admin/votes/cancel', { json: { ids: [+b.dataset.vid], restore } }); toast(restore ? 'Vote rétabli' : 'Vote annulé');
+    await post({ ids: [+b.dataset.vid], restore }); toast(restore ? 'Vote rétabli' : 'Vote annulé');
   } else return;
   loadVotes(); load();
 };
+
+// Jury
+let J = null, curChoir = null;
+const nb = (x) => String(Math.round(x * 100) / 100).replace('.', ',');
+const catOf = (cid) => J.choirs.find((c) => c.id === cid)?.category || 'langue';
+const critFor = (cid) => J.criteria.filter((k) => !k.category || k.category === catOf(cid));
+const maxFor = (cid) => critFor(cid).reduce((a, k) => a + k.max_points, 0);
+async function loadJury() {
+  J = await api('/api/admin/jury');
+  $('#j-list').innerHTML = J.jurors.map((j) => `<div class="item"><span>${esc(j.name)}</span><button class="b" data-ren="jurors" data-id="${j.id}">Renommer</button><button class="b red" data-delj="jurors" data-id="${j.id}">Supprimer</button></div>`).join('') || '<p class="sub">Aucun membre pour le moment. Le règlement prévoit 4 jurés.</p>';
+  $('#c-list').innerHTML = Object.entries(J.cats).map(([cat, label]) => { const cs = J.criteria.filter((k) => k.category === cat || !k.category); return `<h3 style="font:650 .95rem var(--sans);margin:12px 0 2px">${label} <small style="color:var(--muted)">(total ${nb(cs.reduce((a, k) => a + k.max_points, 0))} pts)</small></h3>` +
+    cs.map((c) => `<div class="item"><span>${esc(c.name)} <b style="color:var(--muted)">/ ${nb(c.max_points)}</b></span><button class="b" data-ren="criteria" data-id="${c.id}">Modifier</button><button class="b red" data-delj="criteria" data-id="${c.id}">Supprimer</button></div>`).join(''); }).join('');
+  $('#c-total').textContent = '';
+  const sc = {}; J.scores.forEach((x) => (sc[`${x.choir_id}:${x.juror_id}:${x.criterion_id}`] = x.value));
+  J.sc = sc; J.cl = Object.fromEntries(J.clergy.map((x) => [x.choir_id, x.value]));
+  if (!curChoir || !J.choirs.find((c) => c.id === curChoir)) curChoir = J.choirs[0]?.id;
+  $('#s-choirs').innerHTML = J.choirs.map((c) => `<button data-ch="${c.id}" class="${c.id === curChoir ? 'on' : ''} ${J.jurors.length && J.jurors.every((j) => jTot(c.id, j.id) !== null) ? 'ok' : ''}">${esc(c.name)} <small style="opacity:.7">· ${c.category === 'classique' ? 'Cl.' : 'L.'}</small></button>`).join('');
+  $('#cl-max').textContent = `(sur ${nb(J.clergy_max)})`;
+  $('#cl-grid').innerHTML = '<tr><th>Chorale</th><th>Catégorie</th><th>Note du clergé</th></tr>' + J.choirs.map((c) => `<tr><td><b>${esc(c.name)}</b></td><td>${esc(J.cats[c.category] || '')}</td><td><input type="text" inputmode="decimal" data-cl="${c.id}" value="${J.cl[c.id] === undefined ? '' : nb(J.cl[c.id])}" class="${J.cl[c.id] === undefined ? '' : 'saved'}" aria-label="Note du clergé ${esc(c.name)}"> / ${nb(J.clergy_max)}</td></tr>`).join('');
+  drawGrid(); drawRecap();
+}
+const jTot = (cid, jid) => { const v = critFor(cid).map((c) => J.sc[`${cid}:${jid}:${c.id}`]); return v.every((x) => x !== undefined) && v.length ? v.reduce((a, x) => a + x, 0) : null; };
+function drawGrid() {
+  if (!J.jurors.length) return ($('#s-grid').innerHTML = '<p class="sub">Ajoutez d\'abord les membres du jury.</p>');
+  if (!curChoir) return ($('#s-grid').innerHTML = '<p class="sub">Aucune chorale.</p>');
+  const crit = critFor(curChoir), mx = maxFor(curChoir);
+  $('#s-grid').innerHTML = `<p class="sub">Grille <b>${esc(J.cats[catOf(curChoir)])}</b> · ${nb(mx)} points</p><table class="grid-in"><tr><th>Juré</th>${crit.map((c) => `<th>${esc(c.name)}<br><small style="color:var(--muted)">/ ${nb(c.max_points)}</small></th>`).join('')}<th>Total<br><small style="color:var(--muted)">/ ${nb(mx)}</small></th></tr>` +
+    J.jurors.map((j) => `<tr><td><b>${esc(j.name)}</b></td>${crit.map((c) => { const v = J.sc[`${curChoir}:${j.id}:${c.id}`]; return `<td><input type="text" inputmode="decimal" data-j="${j.id}" data-c="${c.id}" data-max="${c.max_points}" value="${v === undefined ? '' : nb(v)}" class="${v === undefined ? '' : 'saved'}" aria-label="${esc(j.name)} – ${esc(c.name)}"></td>`; }).join('')}<td><b id="jt-${j.id}"></b></td></tr>`).join('') +
+    `<tr><td colspan="${crit.length + 1}" style="text-align:right"><b>Moyenne du jury (sur ${nb(mx)})</b></td><td><b style="font-size:1.15rem;color:var(--navy)" id="j-avg"></b></td></tr></table><p class="hint" id="j-warn"></p>`;
+  updTotals();
+}
+function updTotals() {
+  const avg = [];
+  J.jurors.forEach((j) => { const t = jTot(curChoir, j.id); if (t !== null) avg.push(t); $('#jt-' + j.id).textContent = t === null ? '–' : nb(t); });
+  $('#j-avg').textContent = avg.length ? nb(avg.reduce((a, x) => a + x, 0) / avg.length) : '–';
+  $('#j-warn').textContent = avg.length < J.jurors.length ? `⚠ ${J.jurors.length - avg.length} juré(s) n'ont pas encore toutes leurs notes : seuls les jurés complets comptent dans la moyenne.` : '✓ Toutes les notes de cette chorale sont saisies.';
+  $(`#s-choirs [data-ch="${curChoir}"]`)?.classList.toggle('ok', avg.length === J.jurors.length);
+}
+function drawRecap() {
+  if (!J.jurors.length) return ($('#s-recap').innerHTML = '');
+  $('#s-recap').innerHTML = `<tr><th>Chorale</th>${J.jurors.map((j) => `<th>${esc(j.name)}</th>`).join('')}<th>Moyenne /60</th><th>Clergé</th></tr>` + J.choirs.map((c) => {
+    const t = J.jurors.map((j) => jTot(c.id, j.id)), ok = t.filter((x) => x !== null);
+    return `<tr><td>${esc(c.name)}</td>${t.map((x) => `<td>${x === null ? '<span style="color:#bbb">–</span>' : nb(x)}</td>`).join('')}<td><b>${ok.length ? nb(ok.reduce((a, x) => a + x, 0) / ok.length) : '–'}</b></td><td>${J.cl[c.id] === undefined ? '<span style="color:#bbb">–</span>' : nb(J.cl[c.id])}</td></tr>`; }).join('');
+}
+$('#cl-grid').addEventListener('change', async (e) => {
+  const i = e.target; if (!i.dataset.cl) return;
+  const raw = i.value.trim().replace(',', '.'), v = raw === '' ? '' : +raw;
+  if (raw !== '' && (!Number.isFinite(v) || v < 0 || v > J.clergy_max)) { i.classList.add('bad'); return toast(`Note entre 0 et ${nb(J.clergy_max)}`, true); }
+  try { await api('/api/admin/clergy', { method: 'PUT', json: { choir_id: +i.dataset.cl, value: v } }); if (v === '') delete J.cl[i.dataset.cl]; else J.cl[i.dataset.cl] = v; i.classList.remove('bad'); i.classList.toggle('saved', v !== ''); drawRecap(); } catch { i.classList.add('bad'); }
+});
+$('#notes-clear').onclick = async () => {
+  if (!confirm('Effacer TOUTES les notes du jury et du clergé ?\n\nÀ utiliser après une simulation. Les jurés, les critères et les votes en ligne ne sont PAS touchés.')) return;
+  if (prompt('Pour confirmer, tapez EFFACER') !== 'EFFACER') return toast('Annulé');
+  const r = await api('/api/admin/notes/clear', { json: {} }); toast(`${r.n} note(s) effacée(s)`); loadJury();
+};
+$('#cl-grid').addEventListener('input', (e) => e.target.classList?.remove('saved', 'bad'));
+$('#s-choirs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; curChoir = +b.dataset.ch; $$('#s-choirs button').forEach((x) => x.classList.toggle('on', x === b)); drawGrid(); $('#s-grid input')?.focus(); };
+$('#s-grid').addEventListener('change', async (e) => {
+  const i = e.target; if (!i.dataset.j) return;
+  const raw = i.value.trim().replace(',', '.'), v = raw === '' ? '' : +raw;
+  if (raw !== '' && (!Number.isFinite(v) || v < 0 || v > +i.dataset.max)) { i.classList.add('bad'); i.classList.remove('saved'); return toast(`Note entre 0 et ${nb(+i.dataset.max)}`, true); }
+  try {
+    await api('/api/admin/scores', { method: 'PUT', json: { choir_id: curChoir, juror_id: +i.dataset.j, criterion_id: +i.dataset.c, value: v } });
+    const k = `${curChoir}:${i.dataset.j}:${i.dataset.c}`; if (v === '') delete J.sc[k]; else J.sc[k] = v;
+    i.classList.remove('bad'); i.classList.toggle('saved', v !== ''); if (v !== '') i.value = nb(v);
+    updTotals(); drawRecap();
+  } catch { i.classList.add('bad'); }
+});
+$('#s-grid').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.j) { e.preventDefault(); const all = $$('#s-grid input'); (all[all.indexOf(e.target) + 1] || e.target).focus(); if (all.indexOf(e.target) === all.length - 1) e.target.blur(); } });
+$('#s-grid').addEventListener('input', (e) => { if (e.target.dataset.j) e.target.classList.remove('saved', 'bad'); });
+$('#j-add').onsubmit = async (e) => { e.preventDefault(); await api('/api/admin/jurors', { json: { name: e.target.name.value } }); e.target.reset(); toast('Juré ajouté'); loadJury(); };
+$('#c-add').onsubmit = async (e) => { e.preventDefault(); await api('/api/admin/criteria', { json: { name: e.target.name.value, max_points: e.target.max_points.value, category: e.target.category.value } }); e.target.reset(); toast('Critère ajouté'); loadJury(); };
+$('[data-pane=jury]').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.ren) {
+    const t = b.dataset.ren, row = J[t].find((x) => x.id == b.dataset.id);
+    const name = prompt(t === 'jurors' ? 'Nom du juré :' : 'Nom du critère :', row.name); if (name === null) return;
+    const body = { name };
+    if (t === 'criteria') { const m = prompt('Barème (note maximale) :', row.max_points); if (m === null) return; body.max_points = +String(m).replace(',', '.'); }
+    await api(`/api/admin/${t}/${row.id}`, { method: 'PUT', json: body }); toast('Enregistré'); loadJury();
+  } else if (b.dataset.delj) {
+    const t = b.dataset.delj, row = J[t].find((x) => x.id == b.dataset.id);
+    const n = J.scores.filter((x) => (t === 'jurors' ? x.juror_id : x.criterion_id) === row.id).length;
+    if (!confirm(`Supprimer « ${row.name} » ?${n ? `\n⚠ ${n} note(s) déjà saisie(s) seront supprimées.` : ''}`)) return;
+    await api(`/api/admin/${t}/${row.id}`, { method: 'DELETE' }); toast('Supprimé'); loadJury();
+  }
+});
+
+// Rapports PDF
+async function loadRap() {
+  const [j, f] = await Promise.all([api('/api/admin/jury'), api('/api/admin/final')]), nom = (x) => esc(x.charAt(0).toUpperCase() + x.slice(1));
+  $('#r-ch').innerHTML = '<tr><th>Rang</th><th>Chorale</th><th>Note finale</th><th>Tous les jurés</th><th>Un seul juré</th></tr>' + f.rows.map((r) => `<tr><td>${r.rank}</td><td><b>${esc(r.name)}</b><br><small style="color:var(--muted)">${esc(f.cats[r.category])}</small></td><td><b>${nb(r.final)}</b></td><td><a class="b pri" href="/api/admin/rapport/chorale/${r.id}.pdf">⬇ Fiche complète</a></td><td><div class="actions">${j.jurors.map((x) => `<a class="b" href="/api/admin/rapport/chorale/${r.id}/jury/${x.id}.pdf">${nom(x.name)}</a>`).join('')}</div></td></tr>`).join('');
+  $('#r-ju').innerHTML = j.jurors.map((x) => `<a class="b" href="/api/admin/rapport/jury/${x.id}.pdf">⬇ ${nom(x.name)}</a>`).join('') || '<p class="sub">Aucun membre du jury.</p>';
+  const d = $('#r-diff'); d.hidden = !f.ecarts?.length; if (!d.hidden) d.textContent = `⚠ Depuis la proclamation, la note finale a changé pour : ${f.ecarts.join(', ')}. Les PDF utilisent les notes actuelles.`;
+}
+
+// Résultats finaux & podium
+let F = null;
+let fCat = '';
+async function loadFinal() {
+  F = await api('/api/admin/final');
+  const s = S.settings, wf = $('#w-form'), w = F.weights;
+  if (!wf.contains(document.activeElement)) { wf.w_jury.value = s.w_jury; wf.w_online.value = s.w_online; wf.w_clergy.value = s.w_clergy; wf.clergy_max.value = s.clergy_max; }
+  wLbl();
+  $('#f-sub').innerHTML = `Prestation <b>${w.jury} %</b> + vote en ligne <b>${w.online} %</b> (part des votes totaux) + clergé <b>${w.clergy} %</b> · ${F.total} votes · ${F.jurors} juré(s)` + (F.complete ? ' · <span class="tag ok">toutes les notes sont saisies</span>' : ' · <span class="tag">notes incomplètes</span>');
+  $$('#f-cat button').forEach((b) => b.classList.toggle('on', b.dataset.c === fCat));
+  const rows = F.rows.filter((r) => !fCat || r.category === fCat);
+  const medal = (n) => (n <= 3 ? ['🥇', '🥈', '🥉'][n - 1] : n);
+  $('#f-table').innerHTML = `<tr><th>Rang</th><th>Chorale</th><th>Moy. jury</th><th>Prestation /${w.jury}</th><th>Votes</th><th>En ligne /${w.online}</th><th>Clergé</th><th>Clergé /${w.clergy}</th><th>Note finale /100</th></tr>` +
+    rows.map((r) => { const n = fCat ? r.cat_rank : r.rank; return `<tr class="${n <= 3 ? 'podi' : ''}"><td>${medal(n)}</td><td>${esc(r.name)} <small style="color:var(--muted)">${esc(F.cats[r.category])}</small></td>
+      <td>${r.jury_avg === null ? '<span style="color:var(--red)">–</span>' : nb(r.jury_avg) + '/' + r.jury_max}<br><small style="color:var(--muted)">${r.jurors_done}/${F.jurors} jurés</small></td><td>${nb(r.pts_jury)}</td>
+      <td>${r.votes}<br><small style="color:var(--muted)">${nb(r.pct)} %</small></td><td>${nb(r.pts_online)}</td>
+      <td>${r.clergy_raw === null ? '<span style="color:var(--red)">–</span>' : nb(r.clergy_raw) + '/' + nb(F.clergy_max)}</td><td>${nb(r.pts_clergy)}</td><td class="fin">${nb(r.final)}</td></tr>`; }).join('');
+  drawPodiumCtl();
+  drawEvo();
+}
+$('#f-cat').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; fCat = b.dataset.c; loadFinal(); };
+function wLbl() {
+  const wf = $('#w-form'), a = +wf.w_jury.value, b = +wf.w_online.value, c = +wf.w_clergy.value, t = a + b + c;
+  $('#w-ex').innerHTML = (t !== 100 ? `<b style="color:var(--red)">Le total fait ${t} % : il doit faire 100 %.</b> ` : '') +
+    `Exemple : moyenne du jury 48/60, 25 % des votes en ligne, clergé 8/10 → ${nb((48 / 60) * a + 0.25 * b + 0.8 * c)}/100.`;
+}
+$('#w-form').oninput = wLbl;
+$('#w-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target; if (+f.w_jury.value + +f.w_online.value + +f.w_clergy.value !== 100) return toast('Le total des pourcentages doit faire 100 %', true);
+  await api('/api/admin/settings', { json: { w_jury: f.w_jury.value, w_online: f.w_online.value, w_clergy: f.w_clergy.value, clergy_max: f.clergy_max.value } });
+  toast('Calcul enregistré'); await load(); loadFinal();
+};
+function drawAwards() {
+  const f = $('#aw-form'); if (f.contains(document.activeElement)) return;
+  const A = F.awards || {}, opts = (sel) => '<option value="">— non décerné —</option>' + F.rows.slice().sort((a, b) => a.name.localeCompare(b.name)).map((r) => `<option value="${r.id}" ${r.id === sel ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
+  f.revelation.innerHTML = opts(A.revelation?.choir_id); f.choregraphie.innerHTML = opts(A.choregraphie?.choir_id); f.maitre.innerHTML = opts(A.maitre?.choir_id);
+  f.maitre_person.value = A.maitre?.person || '';
+  const fin = F.podium ? F.podium.finalists : ['classique', 'langue'].map((c) => F.rows.find((r) => r.category === c)).filter(Boolean);
+  f.annee.innerHTML = '<option value="">— pas encore choisie —</option>' + fin.map((r) => `<option value="${r.id}" ${r.id === A.annee?.choir_id ? 'selected' : ''}>${esc(r.name)} (${esc(F.cats[r.category])})</option>`).join('');
+}
+$('#aw-form').onsubmit = async (e) => {
+  e.preventDefault(); const f = e.target, v = (x) => (x.value ? { choir_id: +x.value } : null);
+  const body = { revelation: v(f.revelation), choregraphie: v(f.choregraphie), maitre: f.maitre.value ? { choir_id: +f.maitre.value, person: f.maitre_person.value } : null, annee: v(f.annee) };
+  const r = await api('/api/admin/awards', { json: body }); F.awards = r.awards; F.podium = r.podium; document.activeElement?.blur(); toast('Lauréats enregistrés'); drawPodiumCtl();
+};
+function drawPodiumCtl() {
+  drawAwards();
+  const p = F.podium, info = $('#p-info'), next = $('#p-next'), prev = $('#p-prev');
+  $('#p-count').value = S.settings.podium_count; $('#p-scores').checked = !!F.live_scores;
+  const onLive = F.live_mode === 'podium' && S.settings.live_enabled;
+  $('#p-show').hidden = onLive;
+  if (!p) { info.innerHTML = 'Classement pas encore figé. Il sera figé automatiquement au premier clic (ou avec « Figer le classement »).'; next.textContent = '▶ Figer et commencer'; next.disabled = false; prev.disabled = true; $('#p-run').innerHTML = ''; return; }
+  const st = p.step, L = p.steps, nx = L[st + 1];
+  info.innerHTML = `${onLive ? '📺 <span style="color:var(--green)">Affiché sur l’écran live</span>' : '🔒 Pas encore affiché sur l’écran live'} · classement figé le ${esc(new Date(p.at).toLocaleString('fr-FR', { timeZone: 'Africa/Douala', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}<br>À l'écran : <b>${esc(L[st].label)}</b>`;
+  next.textContent = nx ? '▶ ' + nx.label : '✓ Proclamation terminée'; next.disabled = !nx || !!nx.need; prev.disabled = st === 0;
+  if (nx?.need) next.textContent = "⚠ Choisissez la chorale de l'année ci-dessus pour continuer";
+  $('#p-run').innerHTML = L.map((x, i) => `<li data-i="${i}" class="${i < st ? 'done' : i === st ? 'cur' : ''} ${x.need ? 'need' : ''}"><b>${i + 1}</b>${esc(x.label)}</li>`).join('');
+  $('#p-run .cur')?.scrollIntoView({ block: 'nearest' });
+}
+const podium = async (json) => { const r = await api('/api/admin/podium', { json }); F.podium = r.podium; F.live_mode = r.live_mode; await load(); drawPodiumCtl(); };
+$('#p-next').onclick = () => podium({ step: F.podium ? F.podium.step + 1 : 0 });
+$('#p-prev').onclick = () => podium({ step: Math.max(0, (F.podium?.step || 0) - 1) });
+$('#p-run').onclick = (e) => { const li = e.target.closest('li'); if (li && confirm(`Aller directement à l'étape ${+li.dataset.i + 1} ?`)) podium({ step: +li.dataset.i }); };
+$('#p-freeze').onclick = async () => { if (F.podium && !confirm('Recalculer et figer le classement avec les votes et notes actuels ?\nLa proclamation reprendra au début.')) return; await podium({ freeze: true }); toast('Classement figé'); };
+$('#p-count').onchange = async (e) => { await podium({ count: e.target.value }); toast('Nombre de places enregistré'); };
+$('#p-scores').onchange = async (e) => { F.live_scores = e.target.checked; await podium({ scores: e.target.checked }); toast(e.target.checked ? 'Notes affichées à l’écran' : 'Notes masquées à l’écran'); };
+$('#p-show').onclick = async () => { if (!confirm('Afficher la proclamation sur l’écran live maintenant ?')) return; if (!S.settings.live_enabled) await api('/api/admin/settings', { json: { live_enabled: true } }); await podium({ show: true }); toast('Écran live : proclamation'); };
+$('#p-clear').onclick = async () => { if (!confirm('Réinitialiser la proclamation ? (Le classement sera recalculé au prochain clic. Les lauréats saisis sont conservés.)')) return; await podium({ clear: true }); };
+async function drawEvo() {
+  const d = await api('/api/admin/evolution');
+  if (!d.rows.length) return ($('#evo').innerHTML = '<p class="sub">Pas encore de votes.</p>');
+  const hours = [...new Set(d.rows.map((r) => r.h))].sort(), W = 900, H = 300, P = 34;
+  const cum = {}, series = d.choirs.map((c) => ({ ...c, pts: [] }));
+  hours.forEach((h) => series.forEach((s) => { const r = d.rows.find((x) => x.h === h && x.choir_id === s.id); cum[s.id] = (cum[s.id] || 0) + (r ? r.n : 0); s.pts.push(cum[s.id]); }));
+  const max = Math.max(1, ...series.map((s) => s.pts.at(-1)));
+  const cols = ['#9b1e37', '#13203f', '#c9962b', '#2f7d4f', '#6a4c93', '#1d7fa8', '#d1603d', '#7a8b2b', '#b5487a', '#555'];
+  const x = (i) => P + (i * (W - P - 10)) / Math.max(1, hours.length - 1), y = (v) => H - 22 - (v / max) * (H - 40);
+  series.sort((a, b) => b.pts.at(-1) - a.pts.at(-1));
+  const lab = (h) => fmtDate(h + ':00').slice(0, 11);
+  const grid = [0, 0.25, 0.5, 0.75, 1].map((f) => `<line x1="${P}" x2="${W - 10}" y1="${y(max * f)}" y2="${y(max * f)}" stroke="#eee"/><text x="${P - 6}" y="${y(max * f) + 4}" text-anchor="end" font-size="11" fill="#888">${Math.round(max * f)}</text>`).join('');
+  const ticks = hours.map((h, i) => (i % Math.ceil(hours.length / 8) === 0 ? `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#888">${lab(h)}</text>` : '')).join('');
+  $('#evo').innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${grid}${ticks}${series.map((s, i) => `<polyline fill="none" stroke="${cols[i % cols.length]}" stroke-width="${i < 3 ? 3 : 1.6}" points="${s.pts.map((v, j) => x(j) + ',' + y(v)).join(' ')}"><title>${esc(s.name)} : ${s.pts.at(-1)}</title></polyline>`).join('')}</svg>
+    <div class="legend">${series.map((s, i) => `<span><i style="background:${cols[i % cols.length]}"></i>${esc(s.name)} (${s.pts.at(-1)})</span>`).join('')}</div>`;
+}
 
 async function start() {
   try { await load(); } catch { return; }

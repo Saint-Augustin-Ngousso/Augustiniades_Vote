@@ -10,6 +10,7 @@ const path = require('path');
 const fs = require('fs');
 const sharp = require('sharp');
 const QRCode = require('qrcode');
+const rapport = require('./rapport');
 
 // ---------------------------------------------------------------- Config
 const env = process.env;
@@ -57,12 +58,43 @@ create index if not exists votes_fp on votes(fingerprint_hash);
 create index if not exists votes_choir on votes(choir_id, cancelled);
 create table if not exists settings(key text primary key, value text);
 create table if not exists blocked(id integer primary key autoincrement, reason text, ip_hash text, created_at text default (datetime('now')));
+create table if not exists jurors(id integer primary key autoincrement, name text not null, position integer default 0);
+create table if not exists criteria(id integer primary key autoincrement, name text not null, max_points real not null default 20, position integer default 0);
+create table if not exists scores(
+  choir_id integer not null references choirs(id) on delete cascade,
+  juror_id integer not null references jurors(id) on delete cascade,
+  criterion_id integer not null references criteria(id) on delete cascade,
+  value real not null, updated_at text default (datetime('now')),
+  primary key(choir_id, juror_id, criterion_id)
+);
+create table if not exists admin_log(id integer primary key autoincrement, action text, detail text, n integer, created_at text default (datetime('now')));
+create table if not exists clergy_scores(choir_id integer primary key references choirs(id) on delete cascade, value real not null, updated_at text default (datetime('now')));
 `);
+// Migrations additives : catégorie (classique / langue) des chorales et des critères
+const hasCol = (t, c) => db.prepare(`pragma table_info(${t})`).all().some((x) => x.name === c);
+if (!hasCol('choirs', 'category')) db.exec('alter table choirs add column category text');
+if (!hasCol('criteria', 'category')) db.exec('alter table criteria add column category text');
+const CATS = { classique: 'Classique', langue: 'En langue' };
+// Catégories selon le règlement intérieur 2026 (article 2)
+const CLASSIQUES = /joseph|saint[- ]augustin|michael youth|ch(œ|oe)ur des anges|our lady|cadets/i;
+for (const c of db.prepare('select id,name from choirs where category is null').all())
+  db.prepare('update choirs set category=? where id=?').run(CLASSIQUES.test(c.name) ? 'classique' : 'langue', c.id);
+// Grille de notation du règlement (article 4) : 60 points par catégorie
+if (!db.prepare('select count(*) n from criteria').get().n) {
+  const ins = db.prepare('insert into criteria(name,max_points,category,position) values(?,?,?,?)');
+  const grid = { classique: [['Timing', 5], ['Tenue vestimentaire', 5], ['Posture scénique', 5], ['Harmonie vocale', 15], ['Choix du chant', 10], ['Direction technique', 20]],
+    langue: [['Timing', 5], ['Tenue vestimentaire', 5], ['Posture scénique', 20], ['Harmonie vocale', 10], ['Choix du chant', 10], ['Direction technique', 10]] };
+  let i = 0; for (const cat in grid) for (const [n, m] of grid[cat]) ins.run(n, m, cat, ++i);
+}
+const logAction = (action, detail = '', n = null) => db.prepare('insert into admin_log(action,detail,n) values(?,?,?)').run(action, String(detail).slice(0, 300), n);
 
 const DEFAULTS = {
   votes_open: '1', results_visible: '0', live_enabled: '1', live_mode: 'ranking',
   ip_limit: '10', fp_block: '0', video_source: 'server',
   title: 'Les Augustiniades', subtitle: 'Le grand concours des chorales de la paroisse Saint-Augustin de Ngousso',
+  fp_rate_max: '3', device_once: '1', w_jury: '70', w_online: '20', w_clergy: '10', clergy_max: '10', online_method: 'share',
+  facebook_url: 'https://www.facebook.com/share/r/1AGtyx4T1x/', tiktok_url: 'https://www.tiktok.com/@cppjn4',
+  podium_count: '3', podium_step: '0', podium_snapshot: '', awards: '{}', live_scores: '0',
 };
 const qSetting = db.prepare('select value from settings where key=?');
 const qSetSetting = db.prepare('insert into settings(key,value) values(?,?) on conflict(key) do update set value=excluded.value');
@@ -73,9 +105,110 @@ const settings = () => ({
   live_enabled: S('live_enabled') === '1', live_mode: S('live_mode'),
   ip_limit: +S('ip_limit') || 10, fp_block: S('fp_block') === '1', video_source: S('video_source'),
   title: S('title'), subtitle: S('subtitle'),
+  fp_rate_max: +S('fp_rate_max') || 0, device_once: S('device_once') === '1',
+  w_jury: +S('w_jury') || 0, w_online: +S('w_online') || 0, w_clergy: +S('w_clergy') || 0, clergy_max: +S('clergy_max') || 10, online_method: S('online_method'),
+  facebook_url: S('facebook_url'), tiktok_url: S('tiktok_url'),
+  podium_count: Math.min(3, Math.max(1, +S('podium_count') || 3)), podium_step: +S('podium_step') || 0, live_scores: S('live_scores') === '1',
 });
 
-const qChoirs = db.prepare('select id,name,description,photo_path,thumb_path,video_path,youtube_url,position from choirs order by position,id');
+// ---------------------------------------------------------------- Classement final (règlement : prestation 70 % + vote en ligne 20 % + clergé 10 %)
+const r2 = (x) => Math.round(x * 100) / 100;
+function finalResults() {
+  const s = settings(), r = results();
+  const jurors = db.prepare('select id,name from jurors order by position,id').all();
+  const criteria = db.prepare('select id,name,max_points,category from criteria order by position,id').all();
+  const critOf = (cat) => criteria.filter((k) => !k.category || k.category === cat);
+  const cats = Object.fromEntries(db.prepare('select id,category from choirs').all().map((c) => [c.id, c.category]));
+  const sc = db.prepare('select choir_id, juror_id, criterion_id, value from scores').all();
+  const clergy = Object.fromEntries(db.prepare('select choir_id, value from clergy_scores').all().map((x) => [x.choir_id, x.value]));
+  const maxVotes = Math.max(0, ...r.rows.map((x) => x.votes));
+  const W = s.w_jury + s.w_online + s.w_clergy || 100;
+  const rows = r.rows.map((c) => {
+    const cat = cats[c.id] || 'langue', crit = critOf(cat), maxTotal = crit.reduce((a, k) => a + k.max_points, 0);
+    const ids = new Set(crit.map((k) => k.id));
+    const totals = jurors.map((j) => { const v = sc.filter((x) => x.choir_id === c.id && x.juror_id === j.id && ids.has(x.criterion_id)); return v.length === crit.length && crit.length ? v.reduce((a, x) => a + x.value, 0) : null; }).filter((x) => x !== null);
+    const juryAvg = totals.length ? totals.reduce((a, x) => a + x, 0) / totals.length : null;   // moyenne des jurés, sur le barème (60)
+    const juryNote = juryAvg === null || !maxTotal ? null : (juryAvg / maxTotal) * 100;
+    const onlineNote = s.online_method === 'relative' ? (maxVotes ? (c.votes / maxVotes) * 100 : 0) : r.total ? (c.votes / r.total) * 100 : 0;   // part exacte des votes totaux
+    const clergyNote = clergy[c.id] === undefined ? null : (clergy[c.id] / s.clergy_max) * 100;
+    const pts = { jury: ((juryNote ?? 0) * s.w_jury) / W, online: (onlineNote * s.w_online) / W, clergy: ((clergyNote ?? 0) * s.w_clergy) / W };
+    return { id: c.id, name: c.name, thumb: c.thumb, category: cat, votes: c.votes, pct: c.pct,
+      jury_avg: juryAvg === null ? null : r2(juryAvg), jury_max: maxTotal, jury: juryNote === null ? null : r2(juryNote), jurors_done: totals.length,
+      online: r2(onlineNote), clergy_raw: clergy[c.id] ?? null, clergy: clergyNote === null ? null : r2(clergyNote),
+      pts_jury: r2(pts.jury), pts_online: r2(pts.online), pts_clergy: r2(pts.clergy), final: r2(pts.jury + pts.online + pts.clergy) };
+  });
+  rows.sort((a, b) => b.final - a.final || (b.jury ?? 0) - (a.jury ?? 0) || b.votes - a.votes);
+  rows.forEach((x, i) => (x.rank = i + 1));
+  const catRank = {}; rows.forEach((x) => (x.cat_rank = catRank[x.category] = (catRank[x.category] || 0) + 1));
+  const weights = { jury: s.w_jury, online: s.w_online, clergy: s.w_clergy };
+  return { rows, total: r.total, weights, online_method: s.online_method, clergy_max: s.clergy_max, cats: CATS,
+    jurors: jurors.length, criteria: criteria.length,
+    complete: rows.every((x) => x.jurors_done === jurors.length && jurors.length > 0 && x.clergy !== null) };
+}
+// ---------------------------------------------------------------- Proclamation des prix (cérémonie pas à pas)
+const PRIZES = [
+  { key: 'revelation', title: "Révélation musicale de l'année", type: 'single' },
+  { key: 'choregraphie', title: 'Meilleure chorégraphie', type: 'single' },
+  { key: 'maitre', title: 'Meilleur maître de chœur', type: 'single', person: true },
+  { key: 'classique', title: 'Meilleure chorale classique', type: 'cat', cat: 'classique' },
+  { key: 'langue', title: 'Meilleure chorale en langue', type: 'cat', cat: 'langue' },
+  { key: 'annee', title: "Chorale de l'année", type: 'duel' },
+];
+const awards = () => { try { return JSON.parse(S('awards') || '{}') || {}; } catch { return {}; } };
+const ordFr = (n) => (n === 1 ? '1re' : n + 'e');
+const finalists = (rows) => ['classique', 'langue'].map((c) => rows.find((r) => r.category === c)).filter(Boolean);
+function buildSteps(rows, count, aw, showScores) {
+  const card = (id, r) => {
+    const c = qChoir.get(id); if (!c) return null;
+    const x = { id: c.id, name: c.name, thumb: c.thumb_path, photo: c.photo_path || c.thumb_path, category: c.category };
+    if (showScores && r) Object.assign(x, { final: r.final, jury_avg: r.jury_avg, jury_max: r.jury_max, votes: r.votes, pct: r.pct });
+    return x;
+  };
+  const steps = [];
+  const titles = [];
+  for (const p of PRIZES) {
+    if (p.type === 'single') {
+      const a = aw[p.key], w = a?.choir_id && card(a.choir_id); if (!w) continue;
+      titles.push(p.title);
+      const person = p.person ? String(a.person || '') : '';
+      steps.push({ g: p.key, t: 'ann', title: p.title, label: `${p.title} : suspense` });
+      steps.push({ g: p.key, t: 'rev', title: p.title, winner: w, person, label: `${p.title} : ${person ? person + ' – ' : ''}${w.name}` });
+    } else if (p.type === 'cat') {
+      const top = rows.filter((r) => r.category === p.cat).slice(0, count).map((r) => card(r.id, r)).filter(Boolean), n = top.length;
+      if (!n) continue;
+      titles.push(p.title);
+      const base = { g: p.key, t: 'pod', title: p.title, rows: top, n };
+      steps.push({ ...base, k: 0, label: `${p.title} : présentation du podium` });
+      for (let k = 1; k < n; k++) steps.push({ ...base, k, label: `${p.title} : ${ordFr(n - k + 1)} place – ${top[n - k].name}` });
+      steps.push({ ...base, k: n - 1, ann: true, label: `${p.title} : suspense avant la 1re place` });
+      steps.push({ ...base, k: n, label: `${p.title} : 1re place – ${top[0].name}` });
+    } else if (p.type === 'duel') {
+      const fin = finalists(rows).map((r) => card(r.id, r)).filter(Boolean); if (fin.length < 2) continue;
+      titles.push(p.title);
+      const w = fin.find((f) => f.id === aw.annee?.choir_id);
+      steps.push({ g: 'annee', t: 'duel', title: p.title, finalists: fin, winner: null, label: `${p.title} : les 2 finalistes (suspense)` });
+      steps.push({ g: 'annee', t: 'duel', title: p.title, finalists: fin, winner: w ? w.id : null, need: !w, label: w ? `${p.title} : ${w.name}` : `${p.title} : ⚠ vainqueur pas encore choisi` });
+    }
+  }
+  steps.unshift({ g: 'open', t: 'open', prizes: titles, label: 'Ouverture : « Proclamation des prix »' });
+  return steps;
+}
+function podiumData() {
+  const s = settings();
+  let snap = null; try { snap = JSON.parse(S('podium_snapshot') || 'null'); } catch {}
+  if (!snap) return null;
+  const steps = buildSteps(snap.rows, s.podium_count, awards(), s.live_scores);
+  return { steps, step: Math.min(s.podium_step, steps.length - 1), count: s.podium_count, at: snap.at, finalists: finalists(snap.rows).map((r) => ({ id: r.id, name: r.name, category: r.category })) };
+}
+// Pour l'écran live : uniquement l'étape en cours, sans les noms pas encore révélés
+function liveStep(steps, i) {
+  const c = steps[i]; if (!c) return null;
+  const x = { ...c }; delete x.label; delete x.need;
+  if (c.t === 'pod') x.rows = c.rows.map((r, j) => (j + 1 >= c.n - c.k + 1 ? r : { hidden: true }));
+  return x;
+}
+
+const qChoirs = db.prepare('select id,name,description,photo_path,thumb_path,video_path,youtube_url,position,category from choirs order by position,id');
 const qChoir = db.prepare('select * from choirs where id=?');
 
 // Résultats mis en cache, invalidés à chaque changement
@@ -92,7 +225,11 @@ function results() {
 // ---------------------------------------------------------------- Temps réel (SSE)
 const liveClients = new Set();
 let pending = null;
-function livePayload() { const s = settings(); return { ...results(), mode: s.live_mode, enabled: s.live_enabled, title: s.title, votes_open: s.votes_open }; }
+function livePayload() {
+  const s = settings();
+  return { ...results(), mode: s.live_mode, enabled: s.live_enabled, title: s.title, votes_open: s.votes_open,
+    podium: s.live_mode === 'podium' ? (() => { const p = podiumData(); return p && { at: p.at, step: p.step, cur: liveStep(p.steps, p.step) }; })() : null, social: { facebook: !!s.facebook_url, tiktok: !!s.tiktok_url } };
+}
 function changed() {
   resultsCache = null;
   if (pending) return;
@@ -182,13 +319,29 @@ function hasVoted(req) {
 }
 function publicState(req) {
   const s = settings();
-  return { title: s.title, subtitle: s.subtitle, votes_open: s.votes_open, results_visible: s.results_visible, turnstile: TURNSTILE_SITEKEY || null, voted: hasVoted(req) };
+  return { title: s.title, subtitle: s.subtitle, votes_open: s.votes_open, results_visible: s.results_visible, turnstile: TURNSTILE_SITEKEY || null, voted: hasVoted(req),
+    social: { facebook: s.facebook_url || null, tiktok: s.tiktok_url || null } };
 }
-app.get('/api/state', (req, res) => res.set('Cache-Control', 'no-store').json(publicState(req)));
-app.get('/api/choirs', (req, res) => { const s = settings(); res.set('Cache-Control', 'no-store').json({ ...publicState(req), choirs: qChoirs.all().map((c) => publicChoir(c, s)) }); });
+// Jeton de vote délivré à l'ouverture d'une page, utilisable une seule fois (bloque les votes envoyés en boucle par un programme)
+const usedNonces = new Map();
+setInterval(() => { const lim = Date.now() - 6 * 3600e3; for (const [k, t] of usedNonces) if (t < lim) usedNonces.delete(k); }, 600000).unref();
+function issueNonce(req, res) {
+  const v = verify(cookies(req).vn), t = v && v.startsWith('vn:') ? +v.split(':')[1] : 0;
+  if (t && Date.now() - t < 5 * 3600e3 && !usedNonces.has(v)) return;   // jeton encore valable
+  setCookie(res, 'vn', sign(`vn:${Date.now()}:${crypto.randomBytes(6).toString('hex')}`), 6 * 3600);
+}
+function checkNonce(req) {
+  const v = verify(cookies(req).vn);
+  if (!v || !v.startsWith('vn:') || usedNonces.has(v)) return null;
+  const age = Date.now() - +v.split(':')[1];
+  return age >= 1500 && age < 6 * 3600e3 ? v : null;
+}
+app.get('/api/state', (req, res) => { issueNonce(req, res); res.set('Cache-Control', 'no-store').json(publicState(req)); });
+app.get('/api/choirs', (req, res) => { issueNonce(req, res); const s = settings(); res.set('Cache-Control', 'no-store').json({ ...publicState(req), choirs: qChoirs.all().map((c) => publicChoir(c, s)) }); });
 app.get('/api/choirs/:id', (req, res) => {
   const c = qChoir.get(+req.params.id);
   if (!c) return res.status(404).json({ error: 'Cette chorale est introuvable.' });
+  issueNonce(req, res);
   res.set('Cache-Control', 'no-store').json({ ...publicState(req), choir: publicChoir(c, settings()) });
 });
 app.get('/api/results', (req, res) => {
@@ -213,9 +366,14 @@ const qBlock = db.prepare('insert into blocked(reason,ip_hash) values(?,?)');
 const castVote = db.transaction((cid, token, fp, ip, s) => {
   if (db.prepare('select 1 from votes where cancelled=0 and voter_token=?').get(token)) return { code: 409, reason: 'token', error: 'Vous avez déjà voté, merci !' };
   if (s.fp_block && fp && db.prepare('select 1 from votes where cancelled=0 and fingerprint_hash=? and ip_hash=?').get(fp, ip))
-    return { code: 409, reason: 'fingerprint', error: 'Vous avez déjà voté depuis cet appareil, merci !' };
+    return { code: 409, reason: 'fingerprint', error: 'Vous avez déjà voté, merci !' };
+  // Téléphone semblable sur une AUTRE connexion : ce peut être une autre personne (iPhone identiques). Pause d'1 h pour la même chorale seulement.
+  if (s.device_once && fp && db.prepare("select 1 from votes where cancelled=0 and fingerprint_hash=? and choir_id=? and created_at > datetime('now','-1 hour')").get(fp, cid))
+    return { code: 429, reason: 'device', error: 'Votre vote n\'a pas pu être enregistré pour le moment. Merci de réessayer plus tard.' };
+  if (s.fp_rate_max && fp && db.prepare("select count(*) n from votes where cancelled=0 and fingerprint_hash=? and created_at > datetime('now','-30 minutes')").get(fp).n >= s.fp_rate_max)
+    return { code: 429, reason: 'fp_rate', error: 'Votre vote n\'a pas pu être enregistré pour le moment. Merci de réessayer plus tard.' };
   if (db.prepare('select count(*) n from votes where cancelled=0 and ip_hash=?').get(ip).n >= s.ip_limit)
-    return { code: 429, reason: 'ip', error: 'Trop de votes ont déjà été envoyés depuis cette connexion internet. Essayez avec les données mobiles de votre téléphone.' };
+    return { code: 403, reason: 'ip', error: 'Votre vote n\'a pas pu être enregistré.' };
   db.prepare('insert into votes(choir_id,voter_token,fingerprint_hash,ip_hash) values(?,?,?,?)').run(cid, token, fp, ip);
   return { ok: true };
 });
@@ -228,13 +386,17 @@ app.post('/api/vote', async (req, res) => {
   if (!s.votes_open) return res.status(403).json({ error: 'Les votes sont fermés pour le moment.' });
   const cid = +req.body.choir_id;
   if (!qChoir.get(cid)) return res.status(400).json({ error: 'Cette chorale est introuvable.' });
+  const nonce = checkNonce(req);
+  if (!nonce) { qBlock.run('nonce', ip); return res.status(403).json({ error: 'Votre page a expiré. Rechargez la page puis votez à nouveau.', reload: true }); }
   if (!(await turnstileOk(req.body.turnstile, ipRaw))) { qBlock.run('captcha', ip); return res.status(403).json({ error: 'La vérification anti-robot a échoué. Rechargez la page et réessayez.' }); }
   const c = cookies(req).vt, ls = String(req.body.lt || '');
   const token = UUID.test(c || '') ? c : UUID.test(ls) ? ls : crypto.randomUUID();
   const fpRaw = String(req.body.fp || '').slice(0, 128);
+  if (!/^[0-9a-f]{2,64}$/.test(fpRaw)) { qBlock.run('fingerprint_invalid', ip); return res.status(403).json({ error: 'Votre navigateur n\'a pas pu être vérifié. Rechargez la page et réessayez.', reload: true }); }
   const fp = fpRaw ? hash('fp:' + fpRaw) : null;
   const r = castVote(cid, token, fp, ip, s);
   if (!r.ok) { qBlock.run(r.reason, ip); if (r.reason !== 'ip') setCookie(res, 'vt', token, 31536000); return res.status(r.code).json({ error: r.error, already: r.code === 409 }); }
+  usedNonces.set(nonce, Date.now());
   setCookie(res, 'vt', token, 31536000);
   res.json({ ok: true, token });
   changed();
@@ -242,7 +404,8 @@ app.post('/api/vote', async (req, res) => {
 
 // ---------------------------------------------------------------- QR code
 app.get('/qr.svg', async (req, res) => {
-  const svg = await QRCode.toString(PUBLIC_URL, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: req.query.light ? '#ffffff' : '#14213d', light: '#0000' } });
+  const s = settings(), target = { facebook: s.facebook_url, tiktok: s.tiktok_url }[req.query.for] || PUBLIC_URL;
+  const svg = await QRCode.toString(target, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: req.query.light ? '#ffffff' : '#14213d', light: '#0000' } });
   res.set('Cache-Control', 'public, max-age=3600').type('image/svg+xml').send(svg);
 });
 
@@ -286,8 +449,17 @@ app.post('/api/admin/settings', (req, res) => {
     video_source: (v) => (['server', 'youtube'].includes(v) ? v : null),
     ip_limit: (v) => (Number.isInteger(+v) && +v >= 1 && +v <= 1000 ? String(+v) : null),
     title: (v) => String(v).trim().slice(0, 80) || null, subtitle: (v) => String(v).trim().slice(0, 200),
+    fp_rate_max: (v) => (Number.isInteger(+v) && +v >= 0 && +v <= 100 ? String(+v) : null),
+    w_jury: (v) => (+v >= 0 && +v <= 100 ? String(+v) : null), w_online: (v) => (+v >= 0 && +v <= 100 ? String(+v) : null), w_clergy: (v) => (+v >= 0 && +v <= 100 ? String(+v) : null),
+    clergy_max: (v) => (+v > 0 && +v <= 1000 ? String(+v) : null), device_once: (v) => (v ? '1' : '0'),
+    online_method: (v) => (['relative', 'share'].includes(v) ? v : null),
+    facebook_url: (v) => (v === '' || /^https:\/\/[^\s]+$/.test(v) ? String(v).slice(0, 300) : null),
+    tiktok_url: (v) => (v === '' || /^https:\/\/[^\s]+$/.test(v) ? String(v).slice(0, 300) : null),
   };
-  for (const k in allowed) if (k in b) { const v = allowed[k](b[k]); if (v !== null) qSetSetting.run(k, v); }
+  const done = [];
+  for (const k in allowed) if (k in b) { const v = allowed[k](b[k]); if (v !== null) { qSetSetting.run(k, v); done.push(`${k}=${v}`); } }
+  if (b.live_mode === 'podium' && !S('podium_snapshot')) freezePodium();
+  if (done.length) logAction('Réglage', done.join(', '));
   changed();
   res.json(settings());
 });
@@ -328,9 +500,10 @@ app.post('/api/admin/choirs', withUpload(async (req, res) => {
   if (!name) return res.status(400).json({ error: 'Le nom de la chorale est obligatoire.' });
   const p = req.files?.photo?.[0] ? await savePhoto(req.files.photo[0]) : {};
   const v = req.files?.video?.[0] ? saveVideo(req.files.video[0]) : null;
-  const info = db.prepare(`insert into choirs(name,description,photo_path,thumb_path,video_path,youtube_url,position)
-    values(?,?,?,?,?,?,(select coalesce(max(position),0)+1 from choirs))`)
-    .run(name, String(req.body.description || '').slice(0, 4000), p.photo_path || null, p.thumb_path || null, v, String(req.body.youtube_url || '').trim() || null);
+  const info = db.prepare(`insert into choirs(name,description,photo_path,thumb_path,video_path,youtube_url,category,position)
+    values(?,?,?,?,?,?,?,(select coalesce(max(position),0)+1 from choirs))`)
+    .run(name, String(req.body.description || '').slice(0, 4000), p.photo_path || null, p.thumb_path || null, v, String(req.body.youtube_url || '').trim() || null,
+      CATS[req.body.category] ? req.body.category : CLASSIQUES.test(name) ? 'classique' : 'langue');
   changed();
   res.json({ ok: true, id: info.lastInsertRowid });
 }));
@@ -344,8 +517,9 @@ app.put('/api/admin/choirs/:id', withUpload(async (req, res) => {
   else if (req.body.remove_photo === '1') { removeFile(photo_path); removeFile(thumb_path); photo_path = thumb_path = null; }
   if (req.files?.video?.[0]) { removeFile(video_path); video_path = saveVideo(req.files.video[0]); }
   else if (req.body.remove_video === '1') { removeFile(video_path); video_path = null; }
-  db.prepare('update choirs set name=?,description=?,photo_path=?,thumb_path=?,video_path=?,youtube_url=? where id=?')
-    .run(name, String(req.body.description ?? c.description).slice(0, 4000), photo_path, thumb_path, video_path, String(req.body.youtube_url ?? c.youtube_url ?? '').trim() || null, c.id);
+  db.prepare('update choirs set name=?,description=?,photo_path=?,thumb_path=?,video_path=?,youtube_url=?,category=? where id=?')
+    .run(name, String(req.body.description ?? c.description).slice(0, 4000), photo_path, thumb_path, video_path, String(req.body.youtube_url ?? c.youtube_url ?? '').trim() || null,
+      CATS[req.body.category] ? req.body.category : c.category, c.id);
   changed();
   res.json({ ok: true });
 }));
@@ -370,35 +544,204 @@ app.post('/api/admin/choirs/order', (req, res) => {
 
 // Journal & votes suspects
 app.get('/api/admin/votes', (req, res) => {
-  const limit = Math.min(+req.query.limit || 200, 2000);
+  const limit = Math.min(+req.query.limit || 300, 5000);
+  const where = [], args = [];
+  if (req.query.status === 'cancelled') where.push('v.cancelled=1');
+  if (req.query.status === 'valid') where.push('v.cancelled=0');
+  if (req.query.fp) { where.push('v.fingerprint_hash like ?'); args.push(String(req.query.fp).slice(0, 32) + '%'); }
+  if (req.query.choir) { where.push('v.choir_id=?'); args.push(+req.query.choir); }
   const log = db.prepare(`select v.id, v.choir_id, c.name as choir, v.created_at, substr(v.ip_hash,1,8) as ip, substr(v.fingerprint_hash,1,8) as fp, v.cancelled
-    from votes v join choirs c on c.id=v.choir_id order by v.id desc limit ?`).all(limit);
+    from votes v join choirs c on c.id=v.choir_id ${where.length ? 'where ' + where.join(' and ') : ''} order by v.id desc limit ?`).all(...args, limit);
+  const count = db.prepare(`select count(*) n from votes v ${where.length ? 'where ' + where.join(' and ') : ''}`).get(...args).n;
   const byIp = db.prepare(`select v.ip_hash as k, substr(v.ip_hash,1,8) as short, count(*) n, min(v.created_at) first, max(v.created_at) last,
       group_concat(distinct c.name) choirs from votes v join choirs c on c.id=v.choir_id where v.cancelled=0 group by v.ip_hash having n>=3 order by n desc limit 50`).all();
-  const byFp = db.prepare(`select v.fingerprint_hash as k, substr(v.fingerprint_hash,1,8) as short, count(*) n, min(v.created_at) first, max(v.created_at) last,
-      group_concat(distinct c.name) choirs from votes v join choirs c on c.id=v.choir_id where v.cancelled=0 and v.fingerprint_hash is not null group by v.fingerprint_hash having n>=2 order by n desc limit 50`).all();
+  // Même appareil : on signale surtout ceux qui changent de connexion à chaque vote pour une seule chorale (mode avion / VPN)
+  const byFp = db.prepare(`select v.fingerprint_hash as k, substr(v.fingerprint_hash,1,8) as short, count(*) n, count(distinct v.ip_hash) ips, count(distinct v.choir_id) nch,
+      min(v.created_at) first, max(v.created_at) last, group_concat(distinct c.name) choirs,
+      (select c2.name from votes v2 join choirs c2 on c2.id=v2.choir_id where v2.fingerprint_hash=v.fingerprint_hash and v2.cancelled=0 group by v2.choir_id order by count(*) desc limit 1) main,
+      (select count(*) from votes v2 where v2.fingerprint_hash=v.fingerprint_hash and v2.cancelled=0 group by v2.choir_id order by count(*) desc limit 1) main_n
+      from votes v join choirs c on c.id=v.choir_id where v.cancelled=0 and v.fingerprint_hash is not null group by v.fingerprint_hash having n>=3 order by main_n desc, n desc limit 25`).all()
+    .map((x) => { const span = (Date.parse(x.last + 'Z') - Date.parse(x.first + 'Z')) / 1000; return { ...x, rate: x.n > 1 ? Math.round(span / (x.n - 1)) : null, suspect: x.main_n >= 8 && x.main_n / x.n >= 0.8 && span / (x.n - 1) < 300 }; });
   const bursts = db.prepare(`select v.ip_hash as k, substr(v.ip_hash,1,8) as short, strftime('%Y-%m-%d %H:%M', v.created_at) as minute, count(*) n, group_concat(distinct c.name) choirs
       from votes v join choirs c on c.id=v.choir_id where v.cancelled=0 group by v.ip_hash, minute having n>=3 order by n desc limit 50`).all();
-  res.json({ log, byIp, byFp, bursts });
+  const cancelledGroups = db.prepare(`select v.fingerprint_hash as k, substr(v.fingerprint_hash,1,8) as short, count(*) n, group_concat(distinct c.name) choirs,
+      min(v.created_at) first, max(v.created_at) last,
+      (select count(*) from votes v2 where v2.fingerprint_hash=v.fingerprint_hash and v2.cancelled=0) still_valid
+      from votes v join choirs c on c.id=v.choir_id where v.cancelled=1 group by v.fingerprint_hash order by n desc limit 100`).all();
+  const history = db.prepare('select action, detail, n, created_at from admin_log order by id desc limit 100').all();
+  res.json({ log, count, byIp, byFp, bursts, cancelledGroups, history });
 });
 app.post('/api/admin/votes/cancel', (req, res) => {
-  const { ids, ip, fp, restore } = req.body, flag = restore ? 0 : 1;
+  const { ids, ip, fp, restore, all_cancelled } = req.body, flag = restore ? 0 : 1;
   let n = 0;
-  if (Array.isArray(ids)) { const st = db.prepare('update votes set cancelled=? where id=?'); db.transaction(() => ids.forEach((id) => (n += st.run(flag, +id).changes)))(); }
-  if (ip) n += db.prepare('update votes set cancelled=? where ip_hash=?').run(flag, String(ip)).changes;
-  if (fp) n += db.prepare('update votes set cancelled=? where fingerprint_hash=?').run(flag, String(fp)).changes;
+  db.transaction(() => {
+    if (Array.isArray(ids)) { const st = db.prepare('update votes set cancelled=? where id=? and cancelled<>?'); ids.slice(0, 5000).forEach((id) => (n += st.run(flag, +id, flag).changes)); }
+    if (ip) n += db.prepare('update votes set cancelled=? where ip_hash=? and cancelled<>?').run(flag, String(ip), flag).changes;
+    if (fp) n += db.prepare('update votes set cancelled=? where fingerprint_hash=? and cancelled<>?').run(flag, String(fp), flag).changes;
+    if (all_cancelled && restore) n += db.prepare('update votes set cancelled=0 where cancelled=1').run().changes;
+  })();
+  logAction(restore ? 'Votes rétablis' : 'Votes annulés',
+    ids ? `${ids.length > 5 ? ids.length + ' votes choisis' : 'votes n° ' + ids.join(', ')}` : ip ? 'connexion ' + String(ip).slice(0, 8) : fp ? 'appareil ' + String(fp).slice(0, 8) : 'tous les votes annulés', n);
   changed();
   res.json({ ok: true, n });
 });
 app.post('/api/admin/reset', (req, res) => {
   if (req.body.confirm !== 'EFFACER') return res.status(400).json({ error: 'Confirmation manquante.' });
+  const n = db.prepare('select count(*) n from votes').get().n;
   db.exec('delete from votes; delete from blocked;');
+  logAction('Remise à zéro des votes', '', n);
   changed();
   res.json({ ok: true });
 });
 app.post('/api/admin/purge', (req, res) => {
   db.exec('update votes set ip_hash=null, fingerprint_hash=null, voter_token=null; delete from blocked;');
+  logAction('Données techniques effacées');
   res.json({ ok: true });
+});
+
+// ---------------------------------------------------------------- Jury
+const cleanName = (v) => String(v || '').trim().slice(0, 120);
+app.get('/api/admin/jury', (req, res) => {
+  res.json({
+    jurors: db.prepare('select * from jurors order by position,id').all(),
+    criteria: db.prepare('select * from criteria order by position,id').all(),
+    choirs: db.prepare('select id,name,thumb_path as thumb,category from choirs order by position,id').all(),
+    scores: db.prepare('select choir_id, juror_id, criterion_id, value from scores').all(),
+    clergy: db.prepare('select choir_id, value from clergy_scores').all(), clergy_max: settings().clergy_max, cats: CATS,
+  });
+});
+for (const [table, label] of [['jurors', 'Membre du jury'], ['criteria', 'Critère']]) {
+  app.post(`/api/admin/${table}`, (req, res) => {
+    const name = cleanName(req.body.name);
+    if (!name) return res.status(400).json({ error: 'Le nom est obligatoire.' });
+    const max = +req.body.max_points;
+    if (table === 'criteria' && !(max > 0 && max <= 1000)) return res.status(400).json({ error: 'Le barème doit être un nombre positif (ex. 20).' });
+    const info = table === 'criteria'
+      ? db.prepare('insert into criteria(name,max_points,category,position) values(?,?,?,(select coalesce(max(position),0)+1 from criteria))').run(name, max, CATS[req.body.category] ? req.body.category : null)
+      : db.prepare('insert into jurors(name,position) values(?,(select coalesce(max(position),0)+1 from jurors))').run(name);
+    logAction(label + ' ajouté', name);
+    res.json({ ok: true, id: info.lastInsertRowid });
+  });
+  app.put(`/api/admin/${table}/:id`, (req, res) => {
+    const row = db.prepare(`select * from ${table} where id=?`).get(+req.params.id);
+    if (!row) return res.status(404).json({ error: 'Introuvable.' });
+    const name = cleanName(req.body.name) || row.name;
+    if (table === 'criteria') {
+      const max = req.body.max_points !== undefined ? +req.body.max_points : row.max_points;
+      if (!(max > 0 && max <= 1000)) return res.status(400).json({ error: 'Barème invalide.' });
+      const over = db.prepare('select count(*) n from scores where criterion_id=? and value>?').get(row.id, max).n;
+      if (over) return res.status(400).json({ error: `${over} note(s) dépassent ce barème. Corrigez-les d'abord.` });
+      db.prepare('update criteria set name=?, max_points=? where id=?').run(name, max, row.id);
+    } else db.prepare('update jurors set name=? where id=?').run(name, row.id);
+    logAction(label + ' modifié', `${row.name} → ${name}`);
+    res.json({ ok: true });
+  });
+  app.delete(`/api/admin/${table}/:id`, (req, res) => {
+    const row = db.prepare(`select * from ${table} where id=?`).get(+req.params.id);
+    if (!row) return res.status(404).json({ error: 'Introuvable.' });
+    const n = db.prepare(`select count(*) n from scores where ${table === 'criteria' ? 'criterion_id' : 'juror_id'}=?`).get(row.id).n;
+    db.prepare(`delete from ${table} where id=?`).run(row.id);
+    logAction(label + ' supprimé', row.name + (n ? ` (${n} note(s) supprimée(s))` : ''));
+    res.json({ ok: true });
+  });
+}
+// Effacer toutes les notes (après une simulation) : jury + clergé + podium figé. Les votes en ligne ne sont pas touchés.
+app.post('/api/admin/notes/clear', (req, res) => {
+  const n = db.transaction(() => {
+    const a = db.prepare('delete from scores').run().changes, b = db.prepare('delete from clergy_scores').run().changes;
+    qSetSetting.run('podium_snapshot', ''); qSetSetting.run('podium_step', '0');
+    return a + b;
+  })();
+  logAction('Notes effacées', 'Toutes les notes du jury et du clergé (simulation)', n);
+  res.json({ ok: true, n });
+});
+app.put('/api/admin/clergy', (req, res) => {
+  const c = qChoir.get(+req.body.choir_id); if (!c) return res.status(400).json({ error: 'Chorale introuvable.' });
+  if (req.body.value === '' || req.body.value === null) { db.prepare('delete from clergy_scores where choir_id=?').run(c.id); return res.json({ ok: true }); }
+  const v = +String(req.body.value).replace(',', '.'), max = settings().clergy_max;
+  if (!Number.isFinite(v) || v < 0 || v > max) return res.status(400).json({ error: `La note du clergé doit être entre 0 et ${max}.` });
+  db.prepare(`insert into clergy_scores(choir_id,value) values(?,?) on conflict(choir_id) do update set value=excluded.value, updated_at=datetime('now')`).run(c.id, v);
+  res.json({ ok: true });
+});
+app.put('/api/admin/choirs/:id/category', (req, res) => {
+  if (!CATS[req.body.category]) return res.status(400).json({ error: 'Catégorie invalide.' });
+  const c = qChoir.get(+req.params.id); if (!c) return res.status(404).json({ error: 'Chorale introuvable.' });
+  db.prepare('update choirs set category=? where id=?').run(req.body.category, c.id);
+  logAction('Catégorie modifiée', `${c.name} → ${CATS[req.body.category]}`);
+  res.json({ ok: true });
+});
+app.put('/api/admin/scores', (req, res) => {
+  const { choir_id, juror_id, criterion_id } = req.body;
+  const crit = db.prepare('select * from criteria where id=?').get(+criterion_id);
+  if (!crit || !qChoir.get(+choir_id) || !db.prepare('select 1 from jurors where id=?').get(+juror_id)) return res.status(400).json({ error: 'Données invalides.' });
+  if (req.body.value === '' || req.body.value === null) {
+    db.prepare('delete from scores where choir_id=? and juror_id=? and criterion_id=?').run(+choir_id, +juror_id, +criterion_id);
+    return res.json({ ok: true });
+  }
+  const v = +String(req.body.value).replace(',', '.');
+  if (!Number.isFinite(v) || v < 0 || v > crit.max_points) return res.status(400).json({ error: `La note doit être entre 0 et ${crit.max_points}.` });
+  db.prepare(`insert into scores(choir_id,juror_id,criterion_id,value) values(?,?,?,?)
+    on conflict(choir_id,juror_id,criterion_id) do update set value=excluded.value, updated_at=datetime('now')`).run(+choir_id, +juror_id, +criterion_id, v);
+  res.json({ ok: true });
+});
+
+// ---------------------------------------------------------------- Résultats finaux & podium
+// Chorales dont la note finale n'est plus celle qui a été proclamée
+function ecartsProclames(f) {
+  let snap = null; try { snap = JSON.parse(S('podium_snapshot') || 'null'); } catch {}
+  return snap ? f.rows.filter((r) => { const o = snap.rows.find((x) => x.id === r.id); return !o || o.final !== r.final; }).map((r) => r.name) : [];
+}
+app.get('/api/admin/final', (req, res) => res.json({ ...finalResults(), ecarts: ecartsProclames(finalResults()), podium: podiumData(), live_mode: settings().live_mode, awards: awards(), prizes: PRIZES, live_scores: settings().live_scores }));
+app.get('/api/admin/evolution', (req, res) => {
+  const rows = db.prepare(`select choir_id, strftime('%Y-%m-%d %H:00', created_at) h, count(*) n from votes where cancelled=0 group by choir_id, h order by h`).all();
+  res.json({ choirs: qChoirs.all().map((c) => ({ id: c.id, name: c.name })), rows });
+});
+function freezePodium() {
+  const f = finalResults();
+  qSetSetting.run('podium_snapshot', JSON.stringify({ at: new Date().toISOString(), rows: f.rows, weights: f.weights }));
+  qSetSetting.run('podium_step', '0');
+  logAction('Classement final figé pour la proclamation', Object.entries(CATS).map(([c, l]) => `${l} : ${f.rows.filter((r) => r.category === c).slice(0, 3).map((r) => r.name).join(', ')}`).join(' · '));
+}
+app.post('/api/admin/podium', (req, res) => {
+  const b = req.body;
+  if (b.count !== undefined) { const c = Math.max(1, Math.min(3, +b.count || 3)); qSetSetting.run('podium_count', String(c)); qSetSetting.run('podium_step', '0'); }
+  if (b.scores !== undefined) qSetSetting.run('live_scores', b.scores ? '1' : '0');
+  if (b.freeze) freezePodium();
+  if (b.clear) { qSetSetting.run('podium_snapshot', ''); qSetSetting.run('podium_step', '0'); logAction('Proclamation réinitialisée'); }
+  if (b.step !== undefined) {
+    if (!S('podium_snapshot')) freezePodium();
+    const p = podiumData(), to = Math.max(0, Math.min(p.steps.length - 1, +b.step || 0));
+    if (p.steps[to].need) return res.status(400).json({ error: "Choisissez d'abord la chorale de l'année (décision du jury et du clergé), puis enregistrez." });
+    qSetSetting.run('podium_step', String(to));
+  }
+  if (b.show) qSetSetting.run('live_mode', 'podium');
+  changed();
+  res.json({ ok: true, podium: podiumData(), live_mode: settings().live_mode });
+});
+app.post('/api/admin/awards', (req, res) => {
+  const b = req.body || {}, out = {}, names = [];
+  for (const p of PRIZES.filter((x) => x.type === 'single' || x.type === 'duel')) {
+    const v = b[p.key]; if (!v || !v.choir_id) continue;
+    const c = qChoir.get(+v.choir_id); if (!c) return res.status(400).json({ error: `${p.title} : chorale introuvable.` });
+    if (p.type === 'duel') {
+      let snap = null; try { snap = JSON.parse(S('podium_snapshot') || 'null'); } catch {}
+      const fin = finalists(snap ? snap.rows : finalResults().rows).map((r) => r.id);
+      if (!fin.includes(c.id)) return res.status(400).json({ error: "La chorale de l'année doit être l'une des 2 lauréates de catégorie." });
+    }
+    out[p.key] = { choir_id: c.id, ...(p.person ? { person: String(v.person || '').trim().slice(0, 120) } : {}) };
+    names.push(`${p.title} : ${out[p.key].person ? out[p.key].person + ' – ' : ''}${c.name}`);
+  }
+  qSetSetting.run('awards', JSON.stringify(out));
+  logAction('Prix enregistrés', names.join(' · ') || 'aucun');
+  changed();
+  res.json({ ok: true, awards: out, podium: podiumData() });
+});
+// Aperçu de l'écran live pour les organisateurs (rien n'est diffusé)
+app.get('/api/admin/preview', (req, res) => {
+  const s = settings(), p = podiumData();
+  const steps = p ? p.steps : buildSteps(finalResults().rows, s.podium_count, awards(), s.live_scores);
+  res.json({ ...results(), mode: 'preview', enabled: true, title: s.title, votes_open: s.votes_open, social: { facebook: !!s.facebook_url, tiktok: !!s.tiktok_url },
+    podium: { at: p ? p.at : 'apercu', steps: steps.map((x, i) => liveStep(steps, i)), labels: steps.map((x) => x.label), frozen: !!p } });
 });
 
 // Exports
@@ -412,6 +755,63 @@ app.get('/api/admin/votes.csv', (req, res) => {
   const rows = db.prepare('select v.id, v.created_at, c.name, v.ip_hash, v.fingerprint_hash, v.cancelled from votes v join choirs c on c.id=v.choir_id order by v.id').all();
   res.set('Content-Disposition', 'attachment; filename="augustiniades-journal-votes.csv"').type('text/csv')
     .send(csv([['ID', 'Date (UTC)', 'Chorale', 'IP hachée', 'Empreinte hachée', 'Annulé'], ...rows.map((x) => [x.id, x.created_at, x.name, x.ip_hash, x.fingerprint_hash, x.cancelled ? 'oui' : 'non'])]));
+});
+const frn = (x) => (x === null || x === undefined ? '' : String(x).replace('.', ','));
+app.get('/api/admin/final.csv', (req, res) => {
+  const f = finalResults(), w = f.weights;
+  res.set('Content-Disposition', 'attachment; filename="augustiniades-classement-final.csv"').type('text/csv')
+    .send(csv([[`Classement final – prestation (jury) ${w.jury} % + vote en ligne ${w.online} % (part des votes totaux) + note du clergé ${w.clergy} %`], [],
+      ['Rang', 'Catégorie', 'Rang catégorie', 'Chorale', 'Moyenne jury', 'Barème', `Prestation /${w.jury}`, 'Votes', '% des votes', `Vote en ligne /${w.online}`, `Note clergé /${f.clergy_max}`, `Clergé /${w.clergy}`, 'Note finale /100'],
+      ...f.rows.map((r) => [r.rank, CATS[r.category], r.cat_rank, r.name, frn(r.jury_avg), r.jury_max, frn(r.pts_jury), r.votes, frn(r.pct), frn(r.pts_online), frn(r.clergy_raw), frn(r.pts_clergy), frn(r.final)])]));
+});
+// Rapports PDF (réservés à l'admin)
+function donneesRapport() {
+  const f = finalResults(), aw = awards(), choirs = qChoirs.all().map((c) => ({ id: c.id, name: c.name, category: c.category || 'langue', photo: c.photo_path || c.thumb_path }));
+  const sc = {}; let notes = 0; for (const x of db.prepare('select * from scores').all()) { sc[`${x.choir_id}:${x.juror_id}:${x.criterion_id}`] = x.value; notes++; }
+  const prix = [];
+  for (const p of PRIZES) {
+    const id = p.type === 'cat' ? f.rows.find((r) => r.category === p.cat)?.id : aw[p.key]?.choir_id, c = choirs.find((x) => x.id === id);
+    if (c) prix.push({ key: p.key, title: p.title, choir_id: c.id, name: c.name, person: (p.person && aw[p.key].person) || '' });
+  }
+  const b = db.prepare("select min(datetime(created_at,'+1 hour')) a, max(datetime(created_at,'+1 hour')) z from votes where cancelled=0").get();
+  const jour = (t) => (t ? `${t.slice(8, 10)}/${t.slice(5, 7)}/${t.slice(0, 4)}` : '–');
+  return { final: f, choirs, jurors: db.prepare('select * from jurors order by position,id').all(), criteria: db.prepare('select * from criteria order by position,id').all(), sc, prix, stats: { notes, debut: jour(b.a), fin: jour(b.z) }, uploads: UPLOADS };
+}
+const nomFichier = (s) => String(s).replace(/œ/g, 'oe').replace(/Œ/g, 'Oe').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const pdfRoute = (fn) => async (req, res) => {
+  try {
+    const D = donneesRapport(), out = await fn(D, req); if (!out) return res.status(404).json({ error: 'Document introuvable.' });
+    res.set({ 'Content-Type': 'application/pdf', 'Cache-Control': 'no-store', 'Content-Disposition': `${req.query.voir ? 'inline' : 'attachment'}; filename="${nomFichier(out[0])}.pdf"` });
+    out[1].pipe(res);
+  } catch (e) { console.error('PDF', e); if (!res.headersSent) res.status(500).json({ error: 'Le PDF n\'a pas pu être créé.' }); else res.destroy(); }
+};
+const trouve = (l, id) => l.find((x) => x.id === +id);
+app.get('/api/admin/rapport/general.pdf', pdfRoute(async (D) => ['Augustiniades-2026-Rapport-officiel', await rapport.rapportGeneral(D)]));
+app.get('/api/admin/rapport/chorale/:id.pdf', pdfRoute(async (D, q) => { const c = trouve(D.choirs, q.params.id); return c && [`Augustiniades-2026-Notation-${c.name}`, await rapport.rapportChorale(D, c)]; }));
+app.get('/api/admin/rapport/jury/:id.pdf', pdfRoute(async (D, q) => { const j = trouve(D.jurors, q.params.id); return j && [`Augustiniades-2026-Releve-jury-${j.name}`, await rapport.releveJure(D, j)]; }));
+app.get('/api/admin/rapport/chorale/:id/jury/:jid.pdf', pdfRoute(async (D, q) => { const c = trouve(D.choirs, q.params.id), j = trouve(D.jurors, q.params.jid); return c && j && [`Augustiniades-2026-${c.name}-${j.name}`, await rapport.ficheJure(D, c, j)]; }));
+app.get('/api/admin/jury.csv', (req, res) => {
+  const jurors = db.prepare('select * from jurors order by position,id').all(), criteria = db.prepare('select * from criteria order by position,id').all();
+  const sc = {}; for (const x of db.prepare('select * from scores').all()) sc[`${x.choir_id}:${x.juror_id}:${x.criterion_id}`] = x.value;
+  const clergy = Object.fromEntries(db.prepare('select choir_id, value from clergy_scores').all().map((x) => [x.choir_id, x.value]));
+  const out = [];
+  for (const cat of Object.keys(CATS)) {
+    const crit = criteria.filter((k) => !k.category || k.category === cat), maxTotal = crit.reduce((a, c) => a + c.max_points, 0);
+    out.push([`Catégorie ${CATS[cat]}`], ['Chorale', 'Membre du jury', ...crit.map((c) => `${c.name} (/${frn(c.max_points)})`), `Total (/${frn(maxTotal)})`]);
+    for (const c of db.prepare('select * from choirs where category=? order by position,id').all(cat)) {
+      const tots = [];
+      for (const j of jurors) {
+        const vals = crit.map((k) => sc[`${c.id}:${j.id}:${k.id}`]);
+        const tot = vals.every((v) => v !== undefined) && crit.length ? vals.reduce((a, v) => a + v, 0) : null;
+        if (tot !== null) tots.push(tot);
+        out.push([c.name, j.name, ...vals.map(frn), frn(tot)]);
+      }
+      out.push([c.name, 'MOYENNE DU JURY', ...crit.map(() => ''), tots.length ? frn(r2(tots.reduce((a, x) => a + x, 0) / tots.length)) : '']);
+      out.push([c.name, `Note du clergé (/${S('clergy_max')})`, ...crit.map(() => ''), frn(clergy[c.id])], []);
+    }
+    out.push([]);
+  }
+  res.set('Content-Disposition', 'attachment; filename="augustiniades-notes-jury.csv"').type('text/csv').send(csv(out));
 });
 app.get('/api/admin/backup', async (req, res) => {
   const f = path.join(TMP, 'backup-' + rand() + '.db');

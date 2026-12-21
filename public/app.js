@@ -42,6 +42,15 @@ function header(s, slim) {
 }
 function tabs(which) { document.getElementById('t-home').className = which === 'home' ? 'on' : ''; document.getElementById('t-res').className = which === 'res' ? 'on' : ''; }
 function dock(html) { let d = document.getElementById('dock'); if (!html) return d && d.remove(); if (!d) { d = document.createElement('div'); d.id = 'dock'; d.className = 'dock'; document.body.appendChild(d); } d.innerHTML = `<div class="dock-in">${html}</div>`; }
+const FB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.5 22v-8h2.7l.4-3.2h-3.1V8.8c0-.9.3-1.6 1.6-1.6h1.7V4.4c-.3 0-1.3-.1-2.5-.1-2.5 0-4.1 1.5-4.1 4.2v2.3H7.4V14h2.8v8z"/></svg>';
+const TT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.6 3c.4 2.3 1.9 3.8 4.2 4v3.1c-1.5.1-2.9-.4-4.2-1.2v6.3c0 3.6-2.7 5.8-5.9 5.8a5.7 5.7 0 0 1-5.8-5.8c0-3.4 2.8-6 6.5-5.7v3.2c-1.7-.3-3.3.7-3.3 2.5 0 1.5 1.2 2.6 2.6 2.6 1.6 0 2.7-1 2.7-3V3z"/></svg>';
+function socialCard(s, title = 'Suivez-nous et abonnez-vous&nbsp;!') {
+  const soc = s.social || {}, items = [['facebook', 'Facebook', FB, soc.facebook], ['tiktok', 'TikTok', TT, soc.tiktok]].filter((x) => x[3]);
+  if (!items.length) return '';
+  return `<section class="social"><h2>${title}</h2><p>Retrouvez les Augustiniades, les vidéos des chorales et les résultats sur nos pages.</p>
+    <div class="soc-in">${items.map(([k, l, ic, url]) => `<div class="soc ${k}"><img src="/qr.svg?for=${k}" alt="QR code ${l}" width="110" height="110">
+      <a class="btn soc-b" href="${esc(url)}" target="_blank" rel="noopener">${ic} ${l}</a></div>`).join('')}</div></section>`;
+}
 const myVote = () => (state.voted ? { id: +store.get('choir_id') || null, name: store.get('choir_name') } : null);
 
 async function route() {
@@ -74,7 +83,7 @@ async function homePage() {
       <div class="card-b"><h3>${esc(c.name)}${mine?.id === c.id ? ' <span class="badge">Votre vote</span>' : ''}</h3><span class="go" aria-hidden="true">→</span></div>
     </a>`).join('');
   $app.innerHTML = msg + `<div class="sec-t"><h2>Les chorales</h2><span>${d.choirs.length} en compétition</span></div>` +
-    (d.choirs.length ? `<div class="grid">${cards}</div>` : `<div class="empty"><span class="big">🎶</span><h2>Bientôt ici</h2>Les chorales seront présentées très prochainement.</div>`);
+    (d.choirs.length ? `<div class="grid">${cards}</div>` : `<div class="empty"><span class="big">🎶</span><h2>Bientôt ici</h2>Les chorales seront présentées très prochainement.</div>`) + socialCard(d);
 }
 
 // ---------------------------------------------------------------- Page chorale
@@ -144,8 +153,10 @@ async function confirmSheet(c, d) {
   }
   okB.onclick = async () => {
     okB.disabled = true; okB.textContent = 'Envoi de votre vote…';
-    const r = await api('/api/vote', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const send = () => api('/api/vote', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ choir_id: c.id, fp: fingerprint(), lt: store.get('token') || '', turnstile: tsToken }) });
+    let r = await send();
+    if (!r.ok && r.d.reload) { await api('/api/state'); await new Promise((ok) => setTimeout(ok, 1800)); r = await send(); }   // page expirée : nouveau jeton puis 2e essai
     if (r.ok) {
       store.set('token', r.d.token); store.set('choir_id', c.id); store.set('choir_name', c.name);
       return go('/merci');
@@ -169,8 +180,8 @@ async function thanksPage() {
     <h1>Merci&nbsp;!</h1>
     <p>Votre vote${name ? ` pour <b>${esc(name)}</b>` : ''} a bien été enregistré. Que Dieu bénisse toutes nos chorales&nbsp;!</p>
     <a class="btn pri" href="/resultats" data-link>Voir les résultats</a>
-    <span class="count" id="cd">Redirection vers les résultats dans 5 s…</span></div>`;
-  let n = 5;
+    <span class="count" id="cd">Redirection vers les résultats dans 10 s…</span></div>${socialCard(d, 'Un dernier geste : abonnez-vous&nbsp;!')}`;
+  let n = 10;
   timer = setInterval(() => { n--; const el = document.getElementById('cd'); if (el) el.textContent = `Redirection vers les résultats dans ${n} s…`; if (n <= 0) { clearInterval(timer); go('/resultats', true); } }, 1000);
 }
 

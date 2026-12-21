@@ -154,4 +154,14 @@ div.ph{display:grid;place-items:center;color:var(--gold-2)}div.ph svg{width:30%;
 @keyframes sk{to{background-position:-200% 0}}
 .fade-in{animation:fade .35s}
 
+/* ---------- Réseaux sociaux ---------- */
+.social{margin-top:28px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:var(--shadow);text-align:center}
+.social h2{font-size:1.35rem}
+.social p{color:var(--muted);margin:6px 0 16px;font-size:.95rem}
+.soc-in{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.soc{display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 8px;border-radius:16px;background:var(--paper)}
+.soc img{width:110px;height:110px;background:#fff;border-radius:12px;padding:6px}
+.soc-b{font-size:.9rem;padding:12px 8px;min-height:48px;color:#fff;gap:6px}
+.soc-b svg{width:22px;height:22px;flex:none}
+.soc.facebook .soc-b{background:#1877f2}.soc.tiktok .soc-b{background:#111}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
