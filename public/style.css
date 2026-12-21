@@ -165,3 +165,20 @@ div.ph{display:grid;place-items:center;color:var(--gold-2)}div.ph svg{width:30%;
 .soc-b svg{width:22px;height:22px;flex:none}
 .soc.facebook .soc-b{background:#1877f2}.soc.tiktok .soc-b{background:#111}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Palmarès */
+.palm{background:linear-gradient(160deg,#750f24,#37050f);color:#fdf1e0;border-radius:var(--r);padding:26px 18px 20px;margin-bottom:28px;box-shadow:inset 0 0 0 6px #5a0c1c,inset 0 0 0 7px #ffc733;text-align:center}
+.palm-k{font:700 .8rem var(--sans);letter-spacing:.22em;text-transform:uppercase;color:#ffc733;margin-bottom:16px}
+.palm a{color:inherit;text-decoration:none}
+.palm-1{display:block}
+.palm-1 img{width:min(210px,56vw);aspect-ratio:1;border-radius:50%;object-fit:cover;border:4px solid #ffc733}
+.palm-1 span{display:block;margin-top:14px;color:#ffc733;font-weight:650}
+.palm-1 h2{font-size:clamp(1.6rem,6.5vw,2.4rem);margin:4px 0 22px;color:#fdf1e0}
+.palm-g{display:grid;gap:10px;text-align:left}
+@media(min-width:640px){.palm-g{grid-template-columns:1fr 1fr}}
+.palm-g a{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.08);border-radius:14px;padding:10px 12px}
+.palm-g img{width:52px;height:52px;border-radius:50%;object-fit:cover;flex:none;border:2px solid #ffc733}
+.palm-g span{display:block;font-size:.8rem;color:#ffd978}
+.palm-g b{display:block;line-height:1.25}
+.palm-g small{color:#e8cfc4}
+.palm p{margin:18px 0 0;font-size:.95rem;color:#f0dccf}

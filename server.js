@@ -94,7 +94,7 @@ const DEFAULTS = {
   title: 'Les Augustiniades', subtitle: 'Le grand concours des chorales de la paroisse Saint-Augustin de Ngousso',
   fp_rate_max: '3', device_once: '1', w_jury: '70', w_online: '20', w_clergy: '10', clergy_max: '10', online_method: 'share',
   facebook_url: 'https://www.facebook.com/share/r/1AGtyx4T1x/', tiktok_url: 'https://www.tiktok.com/@cppjn4',
-  podium_count: '3', podium_step: '0', podium_snapshot: '', awards: '{}', live_scores: '0',
+  podium_count: '3', podium_step: '0', podium_snapshot: '', awards: '{}', live_scores: '0', palmares_public: '0',
 };
 const qSetting = db.prepare('select value from settings where key=?');
 const qSetSetting = db.prepare('insert into settings(key,value) values(?,?) on conflict(key) do update set value=excluded.value');
@@ -108,7 +108,7 @@ const settings = () => ({
   fp_rate_max: +S('fp_rate_max') || 0, device_once: S('device_once') === '1',
   w_jury: +S('w_jury') || 0, w_online: +S('w_online') || 0, w_clergy: +S('w_clergy') || 0, clergy_max: +S('clergy_max') || 10, online_method: S('online_method'),
   facebook_url: S('facebook_url'), tiktok_url: S('tiktok_url'),
-  podium_count: Math.min(3, Math.max(1, +S('podium_count') || 3)), podium_step: +S('podium_step') || 0, live_scores: S('live_scores') === '1',
+  podium_count: Math.min(3, Math.max(1, +S('podium_count') || 3)), podium_step: +S('podium_step') || 0, live_scores: S('live_scores') === '1', palmares_public: S('palmares_public') === '1',
 });
 
 // ---------------------------------------------------------------- Classement final (règlement : prestation 70 % + vote en ligne 20 % + clergé 10 %)
@@ -317,9 +317,20 @@ function hasVoted(req) {
   const t = cookies(req).vt;
   return !!(t && db.prepare('select 1 from votes where voter_token=? and cancelled=0').get(t));
 }
+// Palmarès public : uniquement les lauréats proclamés, sans aucune note
+function palmaresPublic() {
+  let snap = null; try { snap = JSON.parse(S('podium_snapshot') || 'null'); } catch {}
+  if (!snap) return null;
+  const aw = awards(), out = [];
+  for (const k of ['annee', 'classique', 'langue', 'revelation', 'choregraphie', 'maitre']) {
+    const p = PRIZES.find((x) => x.key === k), id = p.type === 'cat' ? snap.rows.find((r) => r.category === p.cat)?.id : aw[k]?.choir_id, c = id && qChoir.get(id);
+    if (c) out.push({ key: k, title: p.title, choir_id: c.id, name: c.name, person: (p.person && aw[k].person) || null, thumb: c.thumb_path, photo: k === 'annee' ? c.photo_path : undefined });
+  }
+  return out.length ? out : null;
+}
 function publicState(req) {
   const s = settings();
-  return { title: s.title, subtitle: s.subtitle, votes_open: s.votes_open, results_visible: s.results_visible, turnstile: TURNSTILE_SITEKEY || null, voted: hasVoted(req),
+  return { palmares: s.palmares_public && !s.votes_open ? palmaresPublic() : null, title: s.title, subtitle: s.subtitle, votes_open: s.votes_open, results_visible: s.results_visible, turnstile: TURNSTILE_SITEKEY || null, voted: hasVoted(req),
     social: { facebook: s.facebook_url || null, tiktok: s.tiktok_url || null } };
 }
 // Jeton de vote délivré à l'ouverture d'une page, utilisable une seule fois (bloque les votes envoyés en boucle par un programme)
@@ -444,7 +455,7 @@ app.get('/api/admin/state', (req, res) => {
 
 app.post('/api/admin/settings', (req, res) => {
   const b = req.body, allowed = {
-    votes_open: (v) => (v ? '1' : '0'), results_visible: (v) => (v ? '1' : '0'), live_enabled: (v) => (v ? '1' : '0'), fp_block: (v) => (v ? '1' : '0'),
+    votes_open: (v) => (v ? '1' : '0'), results_visible: (v) => (v ? '1' : '0'), live_enabled: (v) => (v ? '1' : '0'), fp_block: (v) => (v ? '1' : '0'), palmares_public: (v) => (v ? '1' : '0'),
     live_mode: (v) => (['ranking', 'suspense', 'podium'].includes(v) ? v : null),
     video_source: (v) => (['server', 'youtube'].includes(v) ? v : null),
     ip_limit: (v) => (Number.isInteger(+v) && +v >= 1 && +v <= 1000 ? String(+v) : null),

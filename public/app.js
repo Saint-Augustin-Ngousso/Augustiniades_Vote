@@ -64,6 +64,15 @@ async function route() {
   $app.classList.remove('fade-in'); void $app.offsetWidth; $app.classList.add('fade-in');
 }
 
+// ---------------------------------------------------------------- Palmarès (après la finale)
+function palmaresCard(list) {
+  const a = list.find((p) => p.key === 'annee'), rest = list.filter((p) => p !== a);
+  return `<section class="palm"><div class="palm-k">Palmarès</div>
+    ${a ? `<a class="palm-1" href="/chorale/${a.choir_id}" data-link>${a.photo || a.thumb ? `<img src="${esc(a.photo || a.thumb)}" alt="">` : ''}<span>🏆 ${esc(a.title)}</span><h2>${esc(a.name)}</h2></a>` : ''}
+    <div class="palm-g">${rest.map((p) => `<a href="/chorale/${p.choir_id}" data-link>${p.thumb ? `<img src="${esc(p.thumb)}" alt="" loading="lazy">` : ''}<div><span>${esc(p.title)}</span><b>${esc(p.person || p.name)}</b>${p.person ? `<small>${esc(p.name)}</small>` : ''}</div></a>`).join('')}</div>
+    <p>Merci à toutes les chorales, au jury et à tous les votants&nbsp;!</p></section>`;
+}
+
 // ---------------------------------------------------------------- Accueil
 async function homePage() {
   tabs('home');
@@ -72,7 +81,8 @@ async function homePage() {
   header(d);
   const mine = myVote();
   let msg;
-  if (d.voted) msg = `<div class="note ok"><span class="ic">✅</span><div><b>Vous avez déjà voté, merci !</b>${mine?.name ? ` Votre voix est allée à <b>${esc(mine.name)}</b>.` : ''}<br><a href="/resultats" data-link>Voir les résultats →</a></div></div>`;
+  if (d.palmares) msg = palmaresCard(d.palmares);
+  else if (d.voted) msg = `<div class="note ok"><span class="ic">✅</span><div><b>Vous avez déjà voté, merci !</b>${mine?.name ? ` Votre voix est allée à <b>${esc(mine.name)}</b>.` : ''}<br><a href="/resultats" data-link>Voir les résultats →</a></div></div>`;
   else if (!d.votes_open) msg = `<div class="note"><span class="ic">🔒</span><div><b>Les votes sont fermés pour le moment.</b><br>Vous pouvez quand même découvrir les chorales et leurs vidéos.</div></div>`;
   else msg = `<ol class="steps"><li>Choisissez une chorale</li><li>Regardez sa vidéo</li><li>Votez&nbsp;!</li></ol>`;
   const cards = d.choirs.map((c, i) => `
@@ -82,7 +92,7 @@ async function homePage() {
       ${c.video || c.youtube ? '<span class="play">▶ Vidéo</span>' : ''}
       <div class="card-b"><h3>${esc(c.name)}${mine?.id === c.id ? ' <span class="badge">Votre vote</span>' : ''}</h3><span class="go" aria-hidden="true">→</span></div>
     </a>`).join('');
-  $app.innerHTML = msg + `<div class="sec-t"><h2>Les chorales</h2><span>${d.choirs.length} en compétition</span></div>` +
+  $app.innerHTML = msg + `<div class="sec-t"><h2>Les chorales</h2><span>${d.choirs.length} ${d.palmares ? 'finalistes' : 'en compétition'}</span></div>` +
     (d.choirs.length ? `<div class="grid">${cards}</div>` : `<div class="empty"><span class="big">🎶</span><h2>Bientôt ici</h2>Les chorales seront présentées très prochainement.</div>`) + socialCard(d);
 }
 
