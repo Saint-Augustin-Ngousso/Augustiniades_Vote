@@ -56,6 +56,9 @@ th{color:var(--muted);font-weight:600;border-top:0}
 tr.x td{color:#aaa;text-decoration:line-through}
 code{font:.82rem ui-monospace,monospace;background:#f3efe5;padding:2px 6px;border-radius:6px}
 .tblw{overflow-x:auto}
+.pk{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end}@media(max-width:640px){.pk{grid-template-columns:1fr 1fr}.pk label:first-of-type,.pk .actions{grid-column:1/-1}}
+.pk label{display:grid;gap:4px;font-weight:650;font-size:.88rem;min-width:0}.pk input{font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;width:100%;min-width:0;box-sizing:border-box}
+.st{font-weight:700;white-space:nowrap}.st.paid{color:var(--green)}.st.review,.st.pending{color:#8a6414}.st.failed,.st.refunded{color:var(--red)}
 .f{display:grid;gap:14px}
 .f label{display:grid;gap:6px;font-weight:650;font-size:.92rem}
 .f label small{font-weight:400;color:var(--muted)}
@@ -130,6 +133,7 @@ dialog .bd{padding:18px 20px}
   <nav class="atabs">
     <button data-tab="dash" class="on">Tableau de bord</button>
     <button data-tab="choirs">Chorales</button>
+    <button data-tab="pay">Packs &amp; paiements</button>
     <button data-tab="jury">Jury</button>
     <button data-tab="final">Résultats finaux</button>
     <button data-tab="rap">Rapports PDF</button>
@@ -192,6 +196,41 @@ dialog .bd{padding:18px 20px}
 </section>
 
 <!-- ============ Jury ============ -->
+<section data-pane="pay" hidden>
+  <div id="pay-warn"></div>
+  <div class="tiles" id="pay-k"></div>
+  <div class="panel">
+    <h2>Votes payants</h2>
+    <p class="sub" id="pay-prov"></p>
+    <div class="tg"><div><b>Faire payer les votes</b><small>Désactivé : un vote gratuit par personne. Activé : achat de votes, sans limite.</small></div><button class="sw" role="switch" id="pay-mode"></button></div>
+    <form class="tg" id="pay-price"><div><b>Prix d'un vote seul</b><small>Pour ceux qui ne prennent pas de pack. 100 F au minimum.</small></div><div class="actions"><input type="number" name="p" min="100" max="100000" step="1" required style="width:110px;font:inherit;padding:9px;border:1px solid var(--line);border-radius:10px"><button class="b pri">Enregistrer</button></div></form>
+  </div>
+  <div class="panel">
+    <h2>Packs de votes</h2>
+    <p class="sub">Un changement vaut pour les prochains achats. Les paiements déjà faits gardent leur prix et leur nombre de votes.</p>
+    <div id="packs"></div>
+    <form id="pack-f" class="pk" style="margin-top:14px"><input type="hidden" name="id">
+      <label>Nom<input type="text" name="name" maxlength="40" required placeholder="Pack Famille"></label>
+      <label>Votes<input type="number" name="votes" min="1" max="100000" step="1" required placeholder="25"></label>
+      <label>Prix (F)<input type="number" name="price" min="100" max="500000" step="1" required placeholder="2500"></label>
+      <div class="actions"><button class="b pri" id="pack-ok">Ajouter le pack</button><button type="button" class="b" id="pack-x" hidden>Annuler</button></div>
+    </form>
+  </div>
+  <div class="panel">
+    <h2>Recettes par chorale</h2>
+    <div class="tblw"><table><thead><tr><th>Chorale</th><th>Paiements</th><th>Votes</th><th>Montant</th></tr></thead><tbody id="pay-c"></tbody></table></div>
+  </div>
+  <div class="panel">
+    <h2>Paiements</h2>
+    <p class="sub">Une personne dit avoir payé ? Cherchez sa référence (elle commence par AUG), puis « Vérifier ».</p>
+    <form class="actions" id="pay-f" style="margin-bottom:12px"><input type="search" name="q" placeholder="Référence" style="flex:1;min-width:180px;font:inherit;padding:9px;border:1px solid var(--line);border-radius:10px">
+      <select name="status" style="font:inherit;padding:9px;border:1px solid var(--line);border-radius:10px"><option value="">Tous les statuts</option><option value="paid">Payés</option><option value="pending">En attente</option><option value="review">À vérifier</option><option value="failed">Échoués</option><option value="cancelled">Annulés</option><option value="expired">Expirés</option><option value="refunded">Remboursés</option></select>
+      <button class="b">Chercher</button><button type="button" class="b" id="pay-audit">Tout recontrôler chez le prestataire</button><a class="b" href="/api/admin/paiements.csv">⬇ Paiements (CSV)</a></form>
+    <div id="pay-aud"></div>
+    <div class="tblw"><table><thead><tr><th>Date</th><th>Référence</th><th>Chorale</th><th>Votes</th><th>Montant</th><th>Statut</th><th></th></tr></thead><tbody id="pay-t"></tbody></table></div>
+  </div>
+</section>
+
 <section data-pane="jury" hidden>
   <div class="warn">📝 <b>Règlement intérieur, article 4.</b> Note finale = <b>70 %</b> prestation (moyenne des jurés sur la grille de 60 points de la catégorie) + <b>20 %</b> vote en ligne (part des votes totaux) + <b>10 %</b> note du clergé (comportement). Inscrivez les jurés, puis saisissez les notes après chaque passage : tout s'enregistre automatiquement.</div>
   <div class="cols">
@@ -464,6 +503,7 @@ $$('[data-tab]').forEach((b) => (b.onclick = () => {
   if (b.dataset.tab === 'sec') loadVotes();
   if (b.dataset.tab === 'jury') loadJury();
   if (b.dataset.tab === 'final') loadFinal();
+  if (b.dataset.tab === 'pay') loadPay();
   if (b.dataset.tab === 'rap') loadRap();
   history.replaceState(null, '', '#' + b.dataset.tab);
 }));
@@ -525,7 +565,7 @@ $('#cfg-text').onsubmit = async (e) => { e.preventDefault(); await api('/api/adm
 $('#cfg-sec').onsubmit = async (e) => { e.preventDefault(); await api('/api/admin/settings', { json: { ip_limit: e.target.ip_limit.value, fp_rate_max: e.target.fp_rate_max.value } }); toast('Enregistré'); load(); };
 $('#cfg-social').onsubmit = async (e) => { e.preventDefault(); await api('/api/admin/settings', { json: { facebook_url: e.target.facebook_url.value.trim(), tiktok_url: e.target.tiktok_url.value.trim() } }); toast('Liens enregistrés'); load(); };
 $('#reset').onclick = async () => {
-  const v = prompt('Cela supprime DÉFINITIVEMENT tous les votes (à faire après les tests).\nFaites d\'abord une sauvegarde.\n\nTapez EFFACER pour confirmer :');
+  const v = prompt('Cela supprime DÉFINITIVEMENT tous les votes gratuits et les paiements d\'essai (à faire après les tests). Les paiements réels ne sont jamais effacés.\nFaites d\'abord une sauvegarde.\n\nTapez EFFACER pour confirmer :');
   if (v !== 'EFFACER') return; await api('/api/admin/reset', { json: { confirm: 'EFFACER' } }); toast('Tous les votes ont été supprimés'); load();
 };
 $('#purge').onclick = async () => {
@@ -814,6 +854,72 @@ async function drawEvo() {
   $('#evo').innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${grid}${ticks}${series.map((s, i) => `<polyline fill="none" stroke="${cols[i % cols.length]}" stroke-width="${i < 3 ? 3 : 1.6}" points="${s.pts.map((v, j) => x(j) + ',' + y(v)).join(' ')}"><title>${esc(s.name)} : ${s.pts.at(-1)}</title></polyline>`).join('')}</svg>
     <div class="legend">${series.map((s, i) => `<span><i style="background:${cols[i % cols.length]}"></i>${esc(s.name)} (${s.pts.at(-1)})</span>`).join('')}</div>`;
 }
+
+// Packs & paiements
+let Y;
+const F$ = (n) => Number(n || 0).toLocaleString('fr-FR') + ' F', ST = { pending: 'En attente', paid: 'Payé', failed: 'Échoué', cancelled: 'Annulé', expired: 'Expiré', review: 'À vérifier', refunded: 'Remboursé' };
+async function loadPay() {
+  const f = $('#pay-f');
+  Y = await api('/api/admin/pay?' + new URLSearchParams({ q: f.q.value, status: f.status.value }));
+  const by = (k) => Y.by.find((x) => x.status === k) || { n: 0, amount: 0, votes: 0, fee: 0 }, p = by('paid'), r = by('review');
+  $('#pay-warn').innerHTML = !Y.configured ? '<div class="note"><span class="ic">ℹ️</span><div><b>Aucun prestataire de paiement n\'est branché sur ce site.</b> Vous pouvez déjà préparer les packs.</div></div>'
+    : Y.mode !== 'live' ? '<div class="note"><span class="ic">🧪</span><div><b>Mode essai.</b> Aucun argent réel. Ces paiements ne compteront jamais avec les vrais.</div></div>' : '';
+  if (r.n) $('#pay-warn').innerHTML += `<div class="note err"><span class="ic">⚠️</span><div><b>${r.n} paiement(s) à vérifier.</b> L'argent est arrivé mais les votes ne sont pas comptés. Choisissez le statut « À vérifier » ci-dessous.</div></div>`;
+  $('#pay-k').innerHTML = [[F$(p.amount), 'encaissés'], [F$(p.amount - p.fee), 'après les frais'], [Number(p.votes || 0).toLocaleString('fr-FR'), 'votes payés'], [p.n, 'paiements réussis'], [by('pending').n, 'en attente']].map(([a, b]) => `<div class="tile"><b style="font-size:1.6rem">${a}</b><span>${b}</span></div>`).join('');
+  $('#pay-prov').textContent = Y.configured ? `Prestataire : ${Y.provider} (${Y.mode === 'live' ? 'paiements réels' : 'essai'}).` : 'Prestataire : aucun.';
+  $('#pay-mode').setAttribute('aria-checked', Y.vote_mode === 'paid');
+  if (document.activeElement?.form !== $('#pay-price')) $('#pay-price').p.value = Y.price;
+  drawPacks();
+  $('#pay-c').innerHTML = Y.choirs.map((c) => `<tr><td>${esc(c.name)}</td><td>${c.n}</td><td>${c.votes}</td><td>${F$(c.amount)}</td></tr>`).join('') || '<tr><td colspan="4">Aucun paiement pour le moment.</td></tr>';
+  $('#pay-t').innerHTML = Y.rows.map((x) => `<tr><td>${esc(fmtDate(x.created_at))}</td><td><code title="${esc(x.ref)}">${esc(x.ref.slice(0, 11))}…</code>${x.method ? `<br><small>${esc(x.method)}</small>` : ''}</td><td>${esc(x.choir)}${x.pack_name ? `<br><small>${esc(x.pack_name)}</small>` : ''}</td><td>${x.votes}</td><td style="white-space:nowrap">${F$(x.amount)}</td><td><span class="st ${x.status}">${ST[x.status]}</span>${x.note ? `<br><small>${esc(x.note)}</small>` : ''}</td>
+    <td><div class="actions">${x.provider_ref ? `<button class="b" data-pv="${x.id}">Vérifier</button>` : ''}${x.status === 'review' ? `<button class="b" data-pd="${x.id}" data-a="count">Compter les votes</button>` : ''}${['paid', 'review'].includes(x.status) ? `<button class="b red" data-pd="${x.id}" data-a="refund">Remboursé</button>` : ''}</div></td></tr>`).join('') || '<tr><td colspan="7">Aucun paiement trouvé.</td></tr>';
+  drawAudit(Y.audit);
+}
+function drawAudit(a) {
+  $('#pay-aud').innerHTML = !a ? '' : a.running ? `<div class="note"><div>Contrôle en cours : ${a.done} sur ${a.total}…</div></div>`
+    : `<div class="note ${a.diffs.length || a.unreachable ? 'err' : 'ok'}"><div><b>Contrôle terminé.</b> ${a.ok} paiement(s) conforme(s), ${a.diffs.length} écart(s)${a.unreachable ? `, ${a.unreachable} non vérifié(s) car le prestataire ne répondait pas` : ''}.${a.diffs.map((d) => `<br><code>${esc(d.ref)}</code> ${ST[d.before]} → ${ST[d.after]}`).join('')}</div></div>`;
+  if (a?.running) setTimeout(() => { if (!$('[data-pane=pay]').hidden) loadPay().catch(() => {}); }, 2000);
+}
+function drawPacks() {
+  $('#packs').innerHTML = Y.packs.map((k, i) => `<div class="ch" style="grid-template-columns:auto 1fr auto${k.active ? '' : ';opacity:.55'}">
+    <div class="ord"><button class="b" data-pku="${i}" ${i ? '' : 'disabled'} aria-label="Monter">↑</button><button class="b" data-pkd="${i}" ${i < Y.packs.length - 1 ? '' : 'disabled'} aria-label="Descendre">↓</button></div>
+    <div><h3>${esc(k.name)}</h3><div class="meta">${k.votes} vote(s) · ${F$(k.price)} · ${nb(k.price / k.votes)} F le vote${k.active ? '' : ' · masqué'}</div></div>
+    <div class="actions"><button class="b" data-pke="${k.id}">Modifier</button><button class="b" data-pkh="${k.id}">${k.active ? 'Masquer' : 'Afficher'}</button><button class="b red" data-pkx="${k.id}">Supprimer</button></div></div>`).join('') || '<p class="sub">Aucun pack : le public choisit seulement un nombre de votes.</p>';
+}
+function packForm(k) {
+  const f = $('#pack-f'); f.reset(); f.id.value = k ? k.id : '';
+  if (k) { f.name.value = k.name; f.votes.value = k.votes; f.price.value = k.price; f.name.focus(); }
+  $('#pack-ok').textContent = k ? 'Enregistrer le pack' : 'Ajouter le pack'; $('#pack-x').hidden = !k;
+}
+$('#pack-x').onclick = () => packForm();
+$('#pack-f').onsubmit = async (e) => {
+  e.preventDefault(); const f = e.target, k = Y.packs.find((x) => x.id === +f.id.value);
+  Y.packs = (await api('/api/admin/packs' + (k ? '/' + k.id : ''), { method: k ? 'PUT' : 'POST', json: { name: f.name.value, votes: f.votes.value, price: f.price.value, active: k ? !!k.active : true } })).packs;
+  packForm(); drawPacks(); toast(k ? 'Pack modifié' : 'Pack ajouté');
+};
+$('#packs').onclick = async (e) => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset, get = (id) => Y.packs.find((x) => x.id === +id);
+  if (d.pke) return packForm(get(d.pke));
+  if (d.pkh) { const k = get(d.pkh); Y.packs = (await api('/api/admin/packs/' + k.id, { method: 'PUT', json: { ...k, active: !k.active } })).packs; }
+  else if (d.pkx) { if (!confirm(`Supprimer « ${get(d.pkx).name} » ? Les paiements déjà faits restent comptés.`)) return; Y.packs = (await api('/api/admin/packs/' + d.pkx, { method: 'DELETE' })).packs; packForm(); }
+  else { const i = +(d.pku ?? d.pkd), j = d.pku ? i - 1 : i + 1, ids = Y.packs.map((x) => x.id); [ids[i], ids[j]] = [ids[j], ids[i]]; Y.packs = (await api('/api/admin/packs/order', { json: { ids } })).packs; }
+  drawPacks();
+};
+$('#pay-mode').onclick = async () => {
+  const on = Y.vote_mode !== 'paid';
+  if (!confirm(on ? 'Rendre les votes payants dès maintenant ?' : 'Revenir au vote gratuit ? Les votes déjà payés restent comptés.')) return;
+  await api('/api/admin/settings', { json: { vote_mode: on ? 'paid' : 'free' } }); toast('Enregistré'); loadPay();
+};
+$('#pay-price').onsubmit = async (e) => { e.preventDefault(); await api('/api/admin/settings', { json: { vote_price: e.target.p.value } }); document.activeElement.blur(); toast('Prix enregistré'); loadPay(); };
+$('#pay-f').onsubmit = (e) => { e.preventDefault(); loadPay(); };
+$('#pay-f').status.onchange = () => loadPay();
+$('#pay-audit').onclick = async () => { await api('/api/admin/pay/audit', { json: {} }); setTimeout(loadPay, 500); };
+$('#pay-t').onclick = async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.pv) { b.disabled = true; try { toast('Réponse du prestataire : ' + (await api(`/api/admin/pay/${b.dataset.pv}/check`, { json: {} })).label); } finally { b.disabled = false; } }
+  else { if (!confirm(b.dataset.a === 'count' ? 'Compter ces votes ?' : 'Marquer ce paiement comme remboursé ? Ses votes seront retirés. Le remboursement lui-même se fait chez le prestataire.')) return; await api(`/api/admin/pay/${b.dataset.pd}/decide`, { json: { action: b.dataset.a } }); toast('Enregistré'); }
+  loadPay(); load();
+};
 
 async function start() {
   try { await load(); } catch { return; }

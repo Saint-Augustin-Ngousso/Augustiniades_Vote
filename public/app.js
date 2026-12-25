@@ -6,6 +6,8 @@ const store = { get: (k) => { try { return localStorage.getItem('aug_' + k); } c
 const NOTE_ICON = '<svg viewBox="0 0 48 48"><path d="M20 33.5a4 4 0 1 1-2-3.46V14l14-3v16.5a4 4 0 1 1-2-3.46V16.4l-10 2.15z" fill="currentColor"/></svg>';
 const placeholder = (cls = 'ph') => `<div class="${cls}">${NOTE_ICON}</div>`;
 let timer, state = {};
+const fcfa = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f') + '\u00a0F';
+const nv = (n) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f')}\u00a0vote${n > 1 ? 's' : ''}`;
 
 // Empreinte légère du navigateur (hachée côté serveur)
 function fingerprint() {
@@ -39,6 +41,9 @@ function header(s, slim) {
   st.hidden = false; st.className = 'pill' + (s.votes_open ? '' : ' off');
   st.lastElementChild.textContent = s.votes_open ? 'Les votes sont ouverts' : 'Les votes sont fermés';
   document.getElementById('top').classList.toggle('slim', !!slim);
+  let t0 = document.getElementById('testbar');
+  if (s.pay?.test && !t0) { t0 = document.createElement('div'); t0.id = 'testbar'; t0.className = 'testbar'; t0.textContent = 'Site d\'essai : aucun argent réel n\'est débité'; document.body.prepend(t0); }
+  else if (!s.pay?.test && t0) t0.remove();
 }
 function tabs(which) { document.getElementById('t-home').className = which === 'home' ? 'on' : ''; document.getElementById('t-res').className = which === 'res' ? 'on' : ''; }
 function dock(html) { let d = document.getElementById('dock'); if (!html) return d && d.remove(); if (!d) { d = document.createElement('div'); d.id = 'dock'; d.className = 'dock'; document.body.appendChild(d); } d.innerHTML = `<div class="dock-in">${html}</div>`; }
@@ -60,6 +65,7 @@ async function route() {
   if ((m = p.match(/^\/chorale\/(\d+)/))) await choirPage(+m[1]);
   else if (p === '/resultats') await resultsPage();
   else if (p === '/merci') await thanksPage();
+  else if ((m = p.match(/^\/paiement\/(AUG[0-9A-F]{28})$/))) await payPage(m[1]);
   else await homePage();
   $app.classList.remove('fade-in'); void $app.offsetWidth; $app.classList.add('fade-in');
 }
@@ -84,6 +90,7 @@ async function homePage() {
   if (d.palmares) msg = palmaresCard(d.palmares);
   else if (d.voted) msg = `<div class="note ok"><span class="ic">✅</span><div><b>Vous avez déjà voté, merci !</b>${mine?.name ? ` Votre voix est allée à <b>${esc(mine.name)}</b>.` : ''}<br><a href="/resultats" data-link>Voir les résultats →</a></div></div>`;
   else if (!d.votes_open) msg = `<div class="note"><span class="ic">🔒</span><div><b>Les votes sont fermés pour le moment.</b><br>Vous pouvez quand même découvrir les chorales et leurs vidéos.</div></div>`;
+  else if (d.pay) msg = `<ol class="steps"><li>Choisissez une chorale</li><li>Choisissez vos votes</li><li>Payez en sécurité</li></ol><p class="pay-l">1 vote = <b>${fcfa(d.pay.price)}</b>. Vous pouvez voter autant de fois que vous le souhaitez.</p>`;
   else msg = `<ol class="steps"><li>Choisissez une chorale</li><li>Regardez sa vidéo</li><li>Votez&nbsp;!</li></ol>`;
   const cards = d.choirs.map((c, i) => `
     <a class="card${mine?.id === c.id ? ' mine' : ''}" href="/chorale/${c.id}" data-link>
@@ -126,7 +133,7 @@ async function choirPage(id) {
   };
   if (d.voted) dock(mine?.id === c.id ? `<div class="btn done">✓ Vous avez voté pour cette chorale</div>` : `<a class="btn done" href="/resultats" data-link>✓ Vous avez déjà voté · Voir les résultats</a>`);
   else if (!d.votes_open) dock(`<div class="btn done" style="color:var(--muted)">🔒 Les votes sont fermés</div>`);
-  else { dock(`<button class="btn vote" id="vote">Voter pour cette chorale</button>`); document.getElementById('vote').onclick = () => confirmSheet(c, d); }
+  else { dock(`<button class="btn vote" id="vote">Voter pour cette chorale</button>`); document.getElementById('vote').onclick = () => (d.pay ? paySheet(c, d) : confirmSheet(c, d)); }
 }
 
 // ---------------------------------------------------------------- Confirmation du vote
@@ -176,6 +183,88 @@ async function confirmSheet(c, d) {
     if (r.d.already || r.status === 403) { okB.remove(); bg.querySelector('#no').textContent = 'Fermer'; }
     else { okB.disabled = false; okB.textContent = 'Réessayer'; if (tsWidget !== null && window.turnstile) turnstile.reset(tsWidget); }
   };
+}
+
+// ---------------------------------------------------------------- Vote payant : choix du pack, puis page du prestataire
+async function paySheet(c, d) {
+  const { price, packs, max } = d.pay;
+  let sel = packs.length ? { pack: packs[0] } : { qty: 1 }, qty = 1, tsToken = null;
+  const bg = document.createElement('div');
+  bg.className = 'sheet-bg'; bg.id = 'sheet';
+  bg.innerHTML = `<div class="sheet pay" role="dialog" aria-modal="true" aria-labelledby="sh-t">
+    <div class="grab"></div>
+    <div class="who">${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : placeholder()}<div><small style="color:var(--muted)">Vous votez pour</small><h2 id="sh-t">${esc(c.name)}</h2></div></div>
+    ${packs.length ? `<div class="packs" role="radiogroup" aria-label="Choisissez un pack">${packs.map((k) => { const save = k.votes * price - k.price;
+      return `<button type="button" class="pack" role="radio" data-p="${k.id}"><b>${nv(k.votes)}</b><span>${fcfa(k.price)}</span>${k.name.trim().toLowerCase() !== `${k.votes} votes` ? `<small>${esc(k.name)}</small>` : ''}${save > 0 ? `<em>${fcfa(save)} de moins</em>` : ''}</button>`; }).join('')}</div>` : ''}
+    <div class="qty" role="radio" tabindex="0"><div><b>${packs.length ? 'Autre nombre' : 'Nombre de votes'}</b><small>${fcfa(price)} le vote</small></div>
+      <div class="qty-c"><button type="button" data-q="-1" aria-label="Un vote de moins">−</button><input id="q" type="text" inputmode="numeric" value="1" maxlength="6" aria-label="Nombre de votes"><button type="button" data-q="1" aria-label="Un vote de plus">+</button></div></div>
+    <div class="ts" id="ts"></div><div id="sh-msg" aria-live="polite"></div>
+    <button class="btn vote" id="ok"></button>
+    <button class="btn ghost" id="no">Annuler</button>
+    <p class="pay-s">🔒 Le paiement se fait sur la page sécurisée de notre partenaire. Ne donnez votre code secret à personne, même à un membre de la paroisse.</p></div>`;
+  document.body.appendChild(bg);
+  const okB = bg.querySelector('#ok'), inp = bg.querySelector('#q');
+  let busy = false;
+  const draw = () => {
+    bg.querySelectorAll('.pack').forEach((b) => { const on = sel.pack?.id === +b.dataset.p; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    bg.querySelector('.qty').classList.toggle('on', !sel.pack); bg.querySelector('.qty').setAttribute('aria-checked', !sel.pack);
+    const okQ = sel.pack || (qty >= 1 && qty <= max);
+    okB.disabled = busy || !okQ || (d.turnstile && !tsToken);
+    okB.textContent = busy ? 'Ouverture du paiement…' : !okQ ? `Entre 1 et ${max} votes` : sel.pack ? `Payer ${fcfa(sel.pack.price)} · ${nv(sel.pack.votes)}` : `Payer ${fcfa(qty * price)} · ${nv(qty)}`;
+  };
+  bg.onclick = (e) => {
+    if (e.target === bg && !busy) return closeSheet();
+    const p = e.target.closest('.pack'), q = e.target.closest('[data-q]');
+    if (p) sel = { pack: packs.find((k) => k.id === +p.dataset.p) };
+    else if (e.target.closest('.qty')) { sel = { qty: 1 }; if (q) { qty = Math.min(max, Math.max(1, (qty || 0) + +q.dataset.q)); inp.value = qty; } }
+    else return;
+    draw();
+  };
+  inp.oninput = () => { inp.value = inp.value.replace(/\D/g, ''); qty = +inp.value || 0; sel = { qty: 1 }; draw(); };
+  bg.querySelector('#no').onclick = closeSheet;
+  draw();
+  if (d.turnstile) {
+    await loadTurnstile();
+    if (window.turnstile) tsWidget = turnstile.render('#ts', { sitekey: d.turnstile, appearance: 'interaction-only', language: 'fr', callback: (t) => { tsToken = t; draw(); } });
+    else { tsToken = 'indisponible'; draw(); }
+  }
+  okB.onclick = async () => {
+    busy = true; draw();
+    const send = () => api('/api/pay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ choir_id: c.id, ...(sel.pack ? { pack_id: sel.pack.id } : { qty }), turnstile: tsToken }) });
+    let r = await send();
+    if (!r.ok && r.d.reload) { await api('/api/state'); await new Promise((ok) => setTimeout(ok, 1800)); r = await send(); }
+    if (r.ok) return location.assign(r.d.url);
+    busy = false; if (d.turnstile && window.turnstile && tsWidget !== null) { tsToken = null; turnstile.reset(tsWidget); }
+    draw();
+    bg.querySelector('#sh-msg').innerHTML = `<div class="note err"><span class="ic">⚠️</span><div>${esc(r.d.error || 'Une erreur est survenue. Réessayez.')}</div></div>`;
+  };
+}
+addEventListener('pageshow', (e) => { if (e.persisted) route(); });   // retour arrière depuis la page de paiement
+
+async function payPage(ref) {
+  tabs('');
+  const st = await api('/api/state');
+  if (st.ok) header(st.d, true);
+  let last = null, tries = 0;
+  const draw = async () => {
+    const { ok, d, status } = await api('/api/pay/' + ref);
+    if (location.pathname !== '/paiement/' + ref) return;
+    if (!ok) { if (status === 404) { clearInterval(timer); $app.innerHTML = '<div class="empty"><h2>Paiement introuvable</h2><a href="/" data-link>Retour à l\'accueil</a></div>'; } return; }
+    const slow = d.status === 'pending' && ++tries > 20;
+    if (d.status !== 'pending') clearInterval(timer);
+    if (last === d.status + slow) return; last = d.status + slow;
+    const again = `<a class="btn vote" href="/chorale/${d.choir.id}" data-link>`, code = `<span class="count">Référence à garder en cas de question :<br><code class="ref">${esc(d.ref)}</code></span>`;
+    const V = {
+      paid: ['', 'Merci&nbsp;!', `<b>${nv(d.votes)}</b> pour <b>${esc(d.choir.name)}</b> ${d.votes > 1 ? 'ont bien été comptés' : 'a bien été compté'}. Que Dieu bénisse toutes nos chorales&nbsp;!`, `${again}Voter encore</a><a class="btn ghost" href="/resultats" data-link>Voir les résultats</a>`],
+      pending: ['wait', slow ? 'Toujours en attente' : 'Vérification du paiement…', slow ? 'Si vous avez validé le paiement, vos votes seront ajoutés dès sa confirmation, même si vous fermez cette page. Ne payez pas une deuxième fois.' : 'Validez la demande sur votre téléphone si elle s\'affiche. Cette page se met à jour toute seule.', `<a class="btn ghost" href="/chorale/${d.choir.id}" data-link>Revenir à la chorale</a>`],
+      review: ['wait', 'Paiement à vérifier', 'Votre paiement est bien arrivé, mais il doit être vérifié par l\'organisation avant d\'être compté. Gardez votre référence.', ''],
+      refunded: ['no', 'Paiement remboursé', 'Ce paiement a été remboursé. Les votes correspondants ne sont pas comptés.', ''],
+    }[d.status] || ['no', 'Paiement non abouti', 'Aucun vote n\'a été ajouté. Vérifiez votre solde puis réessayez.', `${again}Réessayer</a>`];
+    $app.innerHTML = `<div class="thanks"><div class="check ${V[0]}">${V[0] === 'wait' ? '<span>⏳</span>' : V[0] === 'no' ? '<span>✕</span>' : '<svg viewBox="0 0 52 52"><path d="M14 27l8 8 16-17"/></svg>'}</div>
+      <h1>${V[1]}</h1><p>${V[2]}</p><div class="pay-a">${V[3]}</div>${code}</div>${d.status === 'paid' && st.ok ? socialCard(st.d, 'Un dernier geste : abonnez-vous&nbsp;!') : ''}`;
+  };
+  timer = setInterval(draw, 4000);
+  await draw();
 }
 
 // ---------------------------------------------------------------- Merci
