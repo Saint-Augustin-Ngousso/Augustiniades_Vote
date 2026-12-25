@@ -229,11 +229,19 @@ async function paySheet(c, d) {
     else { tsToken = 'indisponible'; draw(); }
   }
   okB.onclick = async () => {
+    // Onglet ouvert tout de suite (sinon bloqué par le navigateur) : notre page reste ouverte et affiche la confirmation
+    const win = window.open('', '_blank');
     busy = true; draw();
     const send = () => api('/api/pay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ choir_id: c.id, ...(sel.pack ? { pack_id: sel.pack.id } : { qty }), turnstile: tsToken }) });
     let r = await send();
     if (!r.ok && r.d.reload) { await api('/api/state'); await new Promise((ok) => setTimeout(ok, 1800)); r = await send(); }
-    if (r.ok) return location.assign(r.d.url);
+    if (r.ok) {
+      try { sessionStorage.setItem('pay:' + r.d.ref, r.d.url); } catch {}
+      if (!win || win.closed) return location.assign(r.d.url);
+      win.opener = null; win.location.href = r.d.url;
+      closeSheet(); return go('/paiement/' + r.d.ref);
+    }
+    if (win) win.close();
     busy = false; if (d.turnstile && window.turnstile && tsWidget !== null) { tsToken = null; turnstile.reset(tsWidget); }
     draw();
     bg.querySelector('#sh-msg').innerHTML = `<div class="note err"><span class="ic">⚠️</span><div>${esc(r.d.error || 'Une erreur est survenue. Réessayez.')}</div></div>`;
@@ -245,7 +253,8 @@ async function payPage(ref) {
   tabs('');
   const st = await api('/api/state');
   if (st.ok) header(st.d, true);
-  let last = null, tries = 0;
+  let last = null, tries = 0, payUrl = '';
+  try { payUrl = sessionStorage.getItem('pay:' + ref) || ''; } catch {}
   const draw = async () => {
     const { ok, d, status } = await api('/api/pay/' + ref);
     if (location.pathname !== '/paiement/' + ref) return;
@@ -256,7 +265,7 @@ async function payPage(ref) {
     const again = `<a class="btn vote" href="/chorale/${d.choir.id}" data-link>`, code = `<span class="count">Référence à garder en cas de question :<br><code class="ref">${esc(d.ref)}</code></span>`;
     const V = {
       paid: ['', 'Merci&nbsp;!', `<b>${nv(d.votes)}</b> pour <b>${esc(d.choir.name)}</b> ${d.votes > 1 ? 'ont bien été comptés' : 'a bien été compté'}. Que Dieu bénisse toutes nos chorales&nbsp;!`, `${again}Voter encore</a><a class="btn ghost" href="/resultats" data-link>Voir les résultats</a>`],
-      pending: ['wait', slow ? 'Toujours en attente' : 'Vérification du paiement…', slow ? 'Si vous avez validé le paiement, vos votes seront ajoutés dès sa confirmation, même si vous fermez cette page. Ne payez pas une deuxième fois.' : 'Validez la demande sur votre téléphone si elle s\'affiche. Cette page se met à jour toute seule.', `<a class="btn ghost" href="/chorale/${d.choir.id}" data-link>Revenir à la chorale</a>`],
+      pending: ['wait', slow ? 'Toujours en attente' : 'Vérification du paiement…', slow ? 'Si vous avez validé le paiement, vos votes seront ajoutés dès sa confirmation, même si vous fermez cette page. Ne payez pas une deuxième fois.' : 'Payez dans l\'onglet de paiement, puis validez la demande sur votre téléphone. Cette page se met à jour toute seule.', `${/^https:\/\//.test(payUrl) ? `<a class="btn vote" href="${esc(payUrl)}" target="_blank" rel="noopener">Ouvrir la page de paiement</a>` : ''}<a class="btn ghost" href="/chorale/${d.choir.id}" data-link>Revenir à la chorale</a>`],
       review: ['wait', 'Paiement à vérifier', 'Votre paiement est bien arrivé, mais il doit être vérifié par l\'organisation avant d\'être compté. Gardez votre référence.', ''],
       refunded: ['no', 'Paiement remboursé', 'Ce paiement a été remboursé. Les votes correspondants ne sont pas comptés.', ''],
     }[d.status] || ['no', 'Paiement non abouti', 'Aucun vote n\'a été ajouté. Vérifiez votre solde puis réessayez.', `${again}Réessayer</a>`];
