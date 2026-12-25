@@ -51,6 +51,7 @@ function campay(env) {
   const STATUS = { SUCCESSFUL: 'paid', FAILED: 'failed', PENDING: 'pending' };
   return {
     name: 'campay', label: 'CamPay', mode: live ? 'live' : 'sandbox',
+    maxAmount: live || env.CAMPAY_BASE_URL ? null : 100,   // demo.campay.net refuse plus de 100 F par paiement
     async create({ ref, amount, description, returnUrl }) {
       const d = await call('POST', '/get_payment_link/', {
         amount: String(amount), currency: 'XAF', description, external_reference: uuid(ref),
@@ -127,7 +128,8 @@ module.exports = function paiement({ db, env, publicUrl, S, setSetting, logActio
     union all select choir_id, paid_at, ip_hash, votes from payments where status='paid' and mode='${MODE}'`);
 
   const price = () => +S('vote_price') || 100;
-  const maxQty = () => Math.floor(MAX_AMOUNT / price());
+  const cap = () => Math.min(MAX_AMOUNT, P?.maxAmount || MAX_AMOUNT);
+  const maxQty = () => Math.max(1, Math.floor(cap() / price()));
   const enabled = () => !!P && S('vote_mode') === 'paid';
   const byRef = db.prepare('select * from payments where ref=?'), byId = db.prepare('select * from payments where id=?');
   const activePacks = () => db.prepare('select id,name,votes,price from packs where active=1 order by position,id').all();
@@ -136,10 +138,12 @@ module.exports = function paiement({ db, env, publicUrl, S, setSetting, logActio
   function order(b) {
     if (b.pack_id !== undefined && b.pack_id !== null) {
       const k = db.prepare('select * from packs where id=? and active=1').get(Number(b.pack_id) || 0);
+      if (k && k.price > cap()) return { error: `Mode test : ${cap()} F au maximum par paiement. Choisissez « Autre nombre ».` };
       return k ? { votes: k.votes, amount: k.price, pack: k.name } : { error: 'Ce pack n\'est plus disponible. Rechargez la page.' };
     }
     const q = b.qty;
     if (!Number.isInteger(q) || q < 1 || q > maxQty()) return { error: `Choisissez un nombre de votes entre 1 et ${maxQty()}.` };
+    if (q * price() > cap()) return { error: `Mode test : ${cap()} F au maximum par paiement.` };
     if (q * price() < MIN_AMOUNT) return { error: `Le montant minimum est de ${MIN_AMOUNT} F.` };
     return { votes: q, amount: q * price(), pack: null };
   }
